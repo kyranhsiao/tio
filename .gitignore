@@ -1,0 +1,26 @@
+# Local files and generated output
+.DS_Store
+node_modules
+/build
+/.svelte-kit
+/package
+/.playwright-cli/
+*.log
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+
+# Local configuration and signing credentials
+/.aws/
+/.codex/
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+
+# Share only portable editor settings
+/.vscode/*
+!/.vscode/extensions.json
+!/.vscode/settings.json

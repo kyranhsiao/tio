@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@theme {
+    --color-tio-50: #eef2ff;
+    --color-tio-100: #e0e7ff;
+    --color-tio-500: #6366f1;
+    --color-tio-600: #4f46e5;
+    --color-tio-700: #4338ca;
+}
+
+@utility bg-tio-radial {
+    background:
+        radial-gradient(
+            circle at 50% 8%,
+            color-mix(
+                in srgb,
+                var(--color-tio-100) 90%,
+                transparent
+            ),
+            transparent 32rem
+        ),
+        white;
+}
