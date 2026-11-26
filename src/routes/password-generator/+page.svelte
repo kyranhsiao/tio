@@ -24,7 +24,7 @@
     let feedback = $state<"copied" | "copyFailed" | "generationFailed" | null>(null);
     let generator = $state<PasswordGenerator | null>(null);
     let installation = $state<"checking" | "idle" | "installing" | "browser">("checking");
-    let installationError = $state<"installFailed" | "loadFailed" | null>(null);
+    let installationError = $state<"installFailed" | "loadFailed" | "githubCliMissing" | "githubDownloadFailed" | null>(null);
     let copy = $derived($messages.passwordGenerator);
     let selection = $derived(selectedGroups.reduce((mask, group) => mask | passwordCharacterGroups[group], 0));
     let validLength = $derived(length !== undefined && Number.isInteger(length) && length >= minPasswordLength && length <= maxPasswordLength);
@@ -66,8 +66,8 @@
             const bytes = await invoke<number[]>("install_password_generator");
             await invalidate(passwordGeneratorInstallation);
             generator = await loadPasswordGenerator(bytes);
-        } catch {
-            installationError = "installFailed";
+        } catch (error) {
+            installationError = error === "githubCliMissing" || error === "githubDownloadFailed" ? error : "installFailed";
         } finally {
             installation = "idle";
         }
