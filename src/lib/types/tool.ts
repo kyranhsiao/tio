@@ -7,7 +7,7 @@ export type ToolDefinition = {
     id: string;
     name: LocalizedText;
     description: LocalizedText;
-    category: "text";
+    category: "text" | "encoding";
     icon: string;
     href?: Pathname;
     availability: ToolAvailability;

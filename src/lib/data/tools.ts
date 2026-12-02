@@ -26,7 +26,21 @@ export const passwordGeneratorTool = {
     availability: "downloadable"
 } satisfies ToolDefinition;
 
+export const base64ConverterTool = {
+    id: "base64-converter",
+    name: { "zh-CN": "Base64 编码转换", en: "Base64 Converter" },
+    description: {
+        "zh-CN": "支持文本与图片向 Base64 的双向离线编码和解码",
+        en: "Encode and decode text or images to and from Base64 offline"
+    },
+    category: "encoding",
+    icon: "/icons/base64_converter.svg",
+    href: "/base64-converter",
+    availability: "downloadable"
+} satisfies ToolDefinition;
+
 export const tools = [
     textCounterTool,
-    passwordGeneratorTool
+    passwordGeneratorTool,
+    base64ConverterTool
 ] satisfies readonly ToolDefinition[];

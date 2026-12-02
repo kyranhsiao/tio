@@ -1,16 +1,16 @@
 import { browser } from "$app/environment";
-import { invoke, isTauri } from "@tauri-apps/api/core";
-import { passwordGeneratorInstallation } from "$lib/password-generator";
+import { isTauri } from "@tauri-apps/api/core";
+import { listInstalledTools, toolInstallationsDependency } from "$lib/tool-installer";
 import type { PageLoad } from "./$types";
 
 export const load: PageLoad = async ({ depends }) => {
-    depends(passwordGeneratorInstallation);
-    if (!browser || !isTauri()) return { passwordGeneratorInstalled: false };
+    depends(toolInstallationsDependency);
+    if (!browser || !isTauri()) return { installedToolIds: [] as string[] };
 
     try {
-        const bytes = await invoke<number[] | null>("load_password_generator");
-        return { passwordGeneratorInstalled: bytes !== null };
+        const installedToolIds = await listInstalledTools();
+        return { installedToolIds };
     } catch {
-        return { passwordGeneratorInstalled: false };
+        return { installedToolIds: [] as string[] };
     }
 };

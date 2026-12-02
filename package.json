@@ -10,7 +10,7 @@
     "prepare": "svelte-kit sync || echo ''",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
-    "tool:build": "node tool-packages/build-password-generator.mjs",
+    "tool:build": "node tool-packages/build-tools.mjs",
     "tool:serve": "python3 -m http.server 4174 --bind 127.0.0.1 --directory tool-packages",
     "tauri": "tauri"
   },

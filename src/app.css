@@ -1,23 +1,84 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
     --color-tio-50: #eef2ff;
     --color-tio-100: #e0e7ff;
+    --color-tio-400: #818cf8;
     --color-tio-500: #6366f1;
     --color-tio-600: #4f46e5;
     --color-tio-700: #4338ca;
 }
 
+@layer base {
+    :root {
+        --tio-radial-glow: color-mix(in srgb, var(--color-tio-100) 90%, transparent);
+        --tio-canvas: #ffffff;
+    }
+
+    .dark {
+        --tio-radial-glow: color-mix(in srgb, var(--color-tio-600) 22%, transparent);
+        --tio-canvas: #030712;
+    }
+
+    body {
+        background-color: var(--tio-canvas);
+        color: #111827;
+    }
+
+    .dark body {
+        color: #f3f4f6;
+    }
+}
+
 @utility bg-tio-radial {
     background:
         radial-gradient(
-            circle at 50% 8%,
-            color-mix(
-                in srgb,
-                var(--color-tio-100) 90%,
-                transparent
-            ),
+            circle at 50% 6%,
+            var(--tio-radial-glow),
             transparent 32rem
         ),
-        white;
+        var(--tio-canvas);
+}
+
+/* Custom range slider styling for password length control */
+input[type="range"].tio-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 6px;
+    border-radius: 9999px;
+    background: #e5e7eb;
+    outline: none;
+}
+
+.dark input[type="range"].tio-slider {
+    background: #374151;
+}
+
+input[type="range"].tio-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 9999px;
+    background: var(--color-tio-600);
+    border: 2px solid #ffffff;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+    cursor: pointer;
+    transition: transform 150ms ease, background-color 150ms ease;
+}
+
+.dark input[type="range"].tio-slider::-webkit-slider-thumb {
+    background: var(--color-tio-400);
+    border-color: #111827;
+}
+
+input[type="range"].tio-slider::-webkit-slider-thumb:hover {
+    transform: scale(1.1);
+}
+
+input[type="range"].tio-slider:focus-visible::-webkit-slider-thumb {
+    outline: 2px solid var(--color-tio-600);
+    outline-offset: 2px;
 }

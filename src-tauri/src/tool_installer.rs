@@ -1,3 +1,4 @@
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
     error::Error,
@@ -5,180 +6,296 @@ use std::{
     future::Future,
     io::{self, Read, Write},
     path::{Path, PathBuf},
-    process::Stdio,
+    sync::OnceLock,
     time::Duration,
 };
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use tempfile::NamedTempFile;
-use tokio::{io::AsyncReadExt, process::Command, time::timeout};
 
-const GITHUB_REPOSITORY: &str = "github.com/kyranhsiao/tio";
-const RELEASE_TAG: &str = concat!("v", env!("CARGO_PKG_VERSION"));
-const PACKAGE_NAME: &str = "password-generator.wasm";
 #[cfg(debug_assertions)]
-const LOCAL_DOWNLOAD_URL: &str = "http://127.0.0.1:4174/password-generator.wasm";
-const EXPECTED_SHA256: &str = include_str!("../../tool-packages/password-generator.sha256");
-const PREVIOUS_SHA256: &str = "809d9f003ba9ef150d04e0a7219cb802167a7b8e9929d6179f7db911b964dc91";
-const MAX_PACKAGE_BYTES: usize = 64 * 1024;
+const LOCAL_BASE_URL: &str = "http://127.0.0.1:4174";
+const PROGRESS_EVENT: &str = "tool-install-progress";
+const MAX_HTTPS_REDIRECTS: usize = 5;
+
 type ToolError = Box<dyn Error + Send + Sync>;
 
-fn installed_path(app: &AppHandle) -> Result<PathBuf, ToolError> {
-    Ok(app
-        .path()
-        .app_local_data_dir()?
-        .join("tools")
-        .join(PACKAGE_NAME))
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ToolManifest {
+    #[serde(default)]
+    base_urls: Vec<String>,
+    packages: Vec<ToolPackage>,
 }
 
-fn verified(bytes: &[u8], allow_previous: bool) -> bool {
-    if bytes.len() > MAX_PACKAGE_BYTES || !bytes.starts_with(b"\0asm\x01\0\0\0") {
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ToolPackage {
+    id: String,
+    version: String,
+    asset: String,
+    kind: String,
+    sha256: String,
+    max_bytes: usize,
+    #[serde(default)]
+    url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolInstallProgress {
+    pub tool_id: String,
+    pub downloaded: u64,
+    pub total: Option<u64>,
+}
+
+static MANIFEST: OnceLock<ToolManifest> = OnceLock::new();
+
+fn manifest() -> &'static ToolManifest {
+    MANIFEST.get_or_init(|| {
+        serde_json::from_str(include_str!("../../tool-packages/manifest.json"))
+            .expect("valid tool-packages/manifest.json")
+    })
+}
+
+fn lookup_package(tool_id: &str) -> Result<&'static ToolPackage, ToolError> {
+    manifest()
+        .packages
+        .iter()
+        .find(|pkg| pkg.id == tool_id)
+        .ok_or_else(|| format!("Unknown tool package: {tool_id}").into())
+}
+
+fn tools_root(app: &AppHandle) -> Result<PathBuf, ToolError> {
+    Ok(app.path().app_local_data_dir()?.join("tools"))
+}
+
+fn tool_dir(root: &Path, package: &ToolPackage) -> PathBuf {
+    root.join(&package.id)
+}
+
+fn tool_path(root: &Path, package: &ToolPackage) -> PathBuf {
+    tool_dir(root, package).join(&package.asset)
+}
+
+fn verified(bytes: &[u8], package: &ToolPackage) -> bool {
+    if bytes.len() > package.max_bytes {
+        return false;
+    }
+    if package.kind == "wasm" && !bytes.starts_with(b"\0asm\x01\0\0\0") {
         return false;
     }
     let digest = format!("{:x}", Sha256::digest(bytes));
-    digest == EXPECTED_SHA256.trim() || (allow_previous && digest == PREVIOUS_SHA256)
+    digest == package.sha256
 }
 
-/// Load a verified package from disk, optionally preserving the previous installed version.
-fn load_at(path: &Path, allow_previous: bool) -> Result<Option<Vec<u8>>, ToolError> {
-    let file = match File::open(path) {
+/// Load a verified package from disk.
+fn load_at(root: &Path, package: &ToolPackage) -> Result<Option<Vec<u8>>, ToolError> {
+    let path = tool_path(root, package);
+    let file = match File::open(&path) {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(error.into()),
     };
     let mut bytes = Vec::new();
-    Read::take(file, MAX_PACKAGE_BYTES as u64 + 1).read_to_end(&mut bytes)?;
-    Ok(verified(&bytes, allow_previous).then_some(bytes))
+    Read::take(file, package.max_bytes as u64 + 1).read_to_end(&mut bytes)?;
+    Ok(verified(&bytes, package).then_some(bytes))
 }
 
-/// Download the pinned module and publish it atomically only after verification.
+/// List IDs of all manifest packages currently installed and valid on disk.
+fn list_installed_at(root: &Path) -> Result<Vec<String>, ToolError> {
+    let mut installed = Vec::new();
+    for package in &manifest().packages {
+        if load_at(root, package)?.is_some() {
+            installed.push(package.id.clone());
+        }
+    }
+    Ok(installed)
+}
+
+/// Download a manifest package and publish it atomically only after verification.
 async fn install_at(
-    path: &Path,
+    root: &Path,
+    package: &ToolPackage,
     download: impl Future<Output = Result<Vec<u8>, ToolError>>,
 ) -> Result<Vec<u8>, ToolError> {
-    if let Some(bytes) = load_at(path, false)? {
+    if let Some(bytes) = load_at(root, package)? {
         return Ok(bytes);
     }
 
     let bytes = download.await?;
-    if !verified(&bytes, false) {
+    if !verified(&bytes, package) {
         return Err("Tool package failed integrity verification".into());
     }
 
-    let directory = path.parent().ok_or("Missing installation directory")?;
-    fs::create_dir_all(directory)?;
-    let mut pending = NamedTempFile::new_in(directory)?;
+    let directory = tool_dir(root, package);
+    fs::create_dir_all(&directory)?;
+    let path = tool_path(root, package);
+    let mut pending = NamedTempFile::new_in(&directory)?;
     pending.write_all(&bytes)?;
-    pending.persist(path)?;
+    pending.persist(&path)?;
     Ok(bytes)
 }
 
-/// Download the release asset with the local GitHub CLI's existing authentication.
-async fn download_github() -> Result<Vec<u8>, ToolError> {
-    // Finder does not normally inherit Homebrew's PATH.
-    let program = [
-        Path::new("/opt/homebrew/bin/gh"),
-        Path::new("/usr/local/bin/gh"),
-    ]
-    .into_iter()
-    .find(|path| path.is_file())
-    .unwrap_or_else(|| Path::new("gh"));
-    let mut child = match Command::new(program)
-        .args([
-            "release",
-            "download",
-            RELEASE_TAG,
-            "--repo",
-            GITHUB_REPOSITORY,
-            "--pattern",
-            PACKAGE_NAME,
-            "--allow-escape-sequences",
-            "--output",
-            "-",
-        ])
-        .env("GH_PROMPT_DISABLED", "1")
-        .env("GH_NO_UPDATE_NOTIFIER", "1")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .kill_on_drop(true)
-        .spawn()
-    {
-        Ok(child) => child,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => {
-            return Err("githubCliMissing".into())
+/// Remove the isolated tool directory; missing directories are treated as success.
+fn uninstall_at(root: &Path, package: &ToolPackage) -> Result<(), ToolError> {
+    let directory = tool_dir(root, package);
+    match fs::remove_dir_all(&directory) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(error.into()),
+    }
+}
+
+fn https_redirect_policy() -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(|attempt| {
+        if attempt.previous().len() >= MAX_HTTPS_REDIRECTS {
+            attempt.error("Too many redirects")
+        } else if attempt.url().scheme() != "https" {
+            attempt.error("Redirect target must use HTTPS")
+        } else {
+            attempt.follow()
         }
-        Err(error) => return Err(error.into()),
-    };
-    let stdout = child.stdout.take().ok_or("Missing GitHub CLI output")?;
-    timeout(Duration::from_secs(30), async {
-        let mut bytes = Vec::new();
-        stdout
-            .take(MAX_PACKAGE_BYTES as u64 + 1)
-            .read_to_end(&mut bytes)
-            .await?;
-        if bytes.len() > MAX_PACKAGE_BYTES {
+    })
+}
+
+async fn stream_download(
+    client: reqwest::Client,
+    url: &str,
+    package: &ToolPackage,
+    mut on_progress: impl FnMut(ToolInstallProgress),
+) -> Result<Vec<u8>, ToolError> {
+    let mut response = client.get(url).send().await?.error_for_status()?;
+    let total = response.content_length();
+    if let Some(total_bytes) = total {
+        if total_bytes > package.max_bytes as u64 {
             return Err("Tool package is too large".into());
         }
-        if !child.wait().await?.success() {
-            return Err("githubDownloadFailed".into());
+    }
+
+    let mut bytes = Vec::new();
+    on_progress(ToolInstallProgress {
+        tool_id: package.id.clone(),
+        downloaded: 0,
+        total,
+    });
+
+    while let Some(chunk) = response.chunk().await? {
+        if chunk.len() > package.max_bytes.saturating_sub(bytes.len()) {
+            return Err("Tool package is too large".into());
         }
-        Ok(bytes)
-    })
-    .await
-    .map_err(|_| "githubDownloadFailed")?
+        bytes.extend_from_slice(&chunk);
+        on_progress(ToolInstallProgress {
+            tool_id: package.id.clone(),
+            downloaded: bytes.len() as u64,
+            total,
+        });
+    }
+
+    Ok(bytes)
+}
+
+fn relative_asset_path(package: &ToolPackage) -> String {
+    format!("tools/{}/{}/{}", package.id, package.version, package.asset)
+}
+
+fn resolve_remote_urls(
+    base_urls: &[String],
+    package: &ToolPackage,
+) -> Result<Vec<String>, ToolError> {
+    let candidates = if let Some(custom_url) = &package.url {
+        vec![custom_url.trim().to_string()]
+    } else {
+        let rel = relative_asset_path(package);
+        base_urls
+            .iter()
+            .map(|base| format!("{}/{}", base.trim_end_matches('/'), rel))
+            .collect()
+    };
+
+    if candidates.is_empty() {
+        return Err("No remote download URLs configured for tool package".into());
+    }
+    if candidates.iter().any(|url| !url.starts_with("https://")) {
+        return Err("Remote tool download URL must use HTTPS".into());
+    }
+    Ok(candidates)
+}
+
+/// Download the package over HTTPS from configured remote sources (with ordered fallback).
+async fn download_remote(
+    package: &ToolPackage,
+    mut on_progress: impl FnMut(ToolInstallProgress),
+) -> Result<Vec<u8>, ToolError> {
+    let urls = resolve_remote_urls(&manifest().base_urls, package)?;
+    let client = reqwest::Client::builder()
+        .redirect(https_redirect_policy())
+        .timeout(Duration::from_secs(30))
+        .build()?;
+
+    let mut last_error: Option<ToolError> = None;
+    for url in urls {
+        match stream_download(client.clone(), &url, package, &mut on_progress).await {
+            Ok(bytes) => return Ok(bytes),
+            Err(error) => last_error = Some(error),
+        }
+    }
+    Err(last_error.unwrap_or_else(|| "Tool package download failed".into()))
 }
 
 /// Fetch a package from the loopback server used in development and installer tests.
 #[cfg(any(debug_assertions, test))]
-async fn download_local(source: &str) -> Result<Vec<u8>, ToolError> {
-    let mut response = reqwest::Client::builder()
+async fn download_local(
+    url: &str,
+    package: &ToolPackage,
+    on_progress: impl FnMut(ToolInstallProgress),
+) -> Result<Vec<u8>, ToolError> {
+    let client = reqwest::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(10))
-        .build()?
-        .get(source)
-        .send()
-        .await?
-        .error_for_status()?;
-    let mut bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await? {
-        if chunk.len() > MAX_PACKAGE_BYTES - bytes.len() {
-            return Err("Tool package is too large".into());
-        }
-        bytes.extend_from_slice(&chunk);
-    }
-    Ok(bytes)
+        .build()?;
+    stream_download(client, url, package, on_progress).await
 }
 
 #[tauri::command]
-pub fn load_password_generator(app: AppHandle) -> Result<Option<Vec<u8>>, String> {
-    installed_path(&app)
-        .and_then(|path| load_at(&path, true))
-        .map_err(|error| error.to_string())
+pub fn list_installed_tools(app: AppHandle) -> Result<Vec<String>, String> {
+    let root = tools_root(&app).map_err(|error| error.to_string())?;
+    list_installed_at(&root).map_err(|error| error.to_string())
 }
 
 #[tauri::command]
-pub async fn install_password_generator(app: AppHandle) -> Result<Vec<u8>, String> {
-    let path = installed_path(&app).map_err(|error| error.to_string())?;
+pub fn load_tool_package(app: AppHandle, tool_id: String) -> Result<Option<Vec<u8>>, String> {
+    let package = lookup_package(&tool_id).map_err(|error| error.to_string())?;
+    let root = tools_root(&app).map_err(|error| error.to_string())?;
+    load_at(&root, package).map_err(|error| error.to_string())
+}
+
+#[tauri::command]
+pub async fn install_tool_package(app: AppHandle, tool_id: String) -> Result<Vec<u8>, String> {
+    let package = lookup_package(&tool_id).map_err(|error| error.to_string())?;
+    let root = tools_root(&app).map_err(|error| error.to_string())?;
+    let emit_progress = |progress: ToolInstallProgress| {
+        let _ = app.emit(PROGRESS_EVENT, progress);
+    };
+
     #[cfg(debug_assertions)]
     if std::env::var_os("TIO_TOOL_SOURCE").as_deref() == Some(std::ffi::OsStr::new("local")) {
-        return install_at(&path, download_local(LOCAL_DOWNLOAD_URL))
+        let url = format!("{LOCAL_BASE_URL}/{}", relative_asset_path(package));
+        return install_at(&root, package, download_local(&url, package, emit_progress))
             .await
             .map_err(|error| error.to_string());
     }
-    install_at(&path, download_github())
+
+    install_at(&root, package, download_remote(package, emit_progress))
         .await
         .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
-pub fn uninstall_password_generator(app: AppHandle) -> Result<(), String> {
-    let path = installed_path(&app).map_err(|error| error.to_string())?;
-    match fs::remove_file(path) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(error.to_string()),
-    }
+pub fn uninstall_tool_package(app: AppHandle, tool_id: String) -> Result<(), String> {
+    let package = lookup_package(&tool_id).map_err(|error| error.to_string())?;
+    let root = tools_root(&app).map_err(|error| error.to_string())?;
+    uninstall_at(&root, package).map_err(|error| error.to_string())
 }
 
 #[cfg(test)]
@@ -186,11 +303,14 @@ mod tests {
     use super::*;
     use std::{io::BufRead, net::TcpListener, thread};
 
-    // Serve one response on an ephemeral loopback port so tests can run independently.
-    fn serve_once(body: &'static [u8]) -> (String, thread::JoinHandle<()>) {
+    const VALID_WASM: &[u8] =
+        include_bytes!("../../tool-packages/tools/password-generator/1.0.0/password-generator.wasm");
+
+    // Serve one HTTP response on an ephemeral loopback port so tests run independently.
+    fn serve_once(body: Vec<u8>) -> (String, thread::JoinHandle<()>) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let source = format!(
-            "http://{}/password-generator.wasm",
+            "http://{}/tools/password-generator/1.0.0/password-generator.wasm",
             listener.local_addr().unwrap()
         );
         let server = thread::spawn(move || {
@@ -211,52 +331,150 @@ mod tests {
                 body.len()
             )
             .unwrap();
-            stream.write_all(body).unwrap();
+            stream.write_all(&body).unwrap();
         });
         (source, server)
     }
 
     #[test]
-    fn rejects_tampering_and_loads_installation_when_server_is_offline() {
-        const VALID: &[u8] = include_bytes!("../../tool-packages/password-generator.wasm");
-        const TAMPERED: &[u8] = b"\0asm\x01\0\0\0different module";
-        let directory = tempfile::tempdir().unwrap();
-        let path = directory.path().join("tools/password-generator.wasm");
-        assert!(load_at(&path, true).unwrap().is_none());
-
-        tauri::async_runtime::block_on(async {
-            let (bad_source, bad_server) = serve_once(TAMPERED);
-            assert!(install_at(&path, download_local(&bad_source))
-                .await
-                .unwrap_err()
-                .to_string()
-                .contains("integrity"));
-            bad_server.join().unwrap();
-            assert!(!path.exists());
-
-            let (source, server) = serve_once(VALID);
-            assert_eq!(
-                install_at(&path, download_local(&source)).await.unwrap(),
-                VALID
-            );
-            server.join().unwrap();
-            assert_eq!(load_at(&path, true).unwrap().unwrap(), VALID);
-            assert_eq!(
-                install_at(&path, download_local(&source)).await.unwrap(),
-                VALID
-            );
-        });
-
-        fs::write(&path, TAMPERED).unwrap();
-        assert!(load_at(&path, true).unwrap().is_none());
+    fn rejects_unknown_tool_id() {
+        let err = lookup_package("non-existent-tool").unwrap_err();
+        assert!(err.to_string().contains("Unknown tool package"));
     }
 
     #[test]
-    #[ignore = "Requires an accessible GitHub release and authenticated GitHub CLI"]
-    fn installs_verified_github_release_asset() {
+    fn rejects_tampered_package() {
+        let package = lookup_package("password-generator").unwrap();
         let directory = tempfile::tempdir().unwrap();
-        let path = directory.path().join("tools").join(PACKAGE_NAME);
-        let bytes = tauri::async_runtime::block_on(install_at(&path, download_github())).unwrap();
-        assert_eq!(load_at(&path, false).unwrap().unwrap(), bytes);
+        let root = directory.path().join("tools");
+        let tampered = b"\0asm\x01\0\0\0different module".to_vec();
+
+        tauri::async_runtime::block_on(async {
+            let (source, server) = serve_once(tampered.clone());
+            let err = install_at(&root, package, download_local(&source, package, |_| {}))
+                .await
+                .unwrap_err();
+            server.join().unwrap();
+            assert!(err.to_string().contains("integrity"));
+            assert!(!tool_path(&root, package).exists());
+        });
+
+        // Also reject tampered bytes if overwritten directly on disk.
+        let dir = tool_dir(&root, package);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(tool_path(&root, package), &tampered).unwrap();
+        assert!(load_at(&root, package).unwrap().is_none());
+    }
+
+    #[test]
+    fn rejects_oversized_package() {
+        let package = lookup_package("password-generator").unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("tools");
+        let oversized = vec![0u8; package.max_bytes + 1];
+
+        tauri::async_runtime::block_on(async {
+            let (source, server) = serve_once(oversized);
+            let err = install_at(&root, package, download_local(&source, package, |_| {}))
+                .await
+                .unwrap_err();
+            server.join().unwrap();
+            assert!(err.to_string().contains("too large"));
+            assert!(!tool_path(&root, package).exists());
+        });
+    }
+
+    #[test]
+    fn downloads_locally_with_progress_persists_atomically_and_loads_offline() {
+        let package = lookup_package("password-generator").unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("tools");
+        assert!(load_at(&root, package).unwrap().is_none());
+
+        let mut progress_events = Vec::new();
+        tauri::async_runtime::block_on(async {
+            let (source, server) = serve_once(VALID_WASM.to_vec());
+            let installed = install_at(
+                &root,
+                package,
+                download_local(&source, package, |event| progress_events.push(event)),
+            )
+            .await
+            .unwrap();
+            server.join().unwrap();
+
+            assert_eq!(installed, VALID_WASM);
+            assert!(tool_path(&root, package).is_file());
+
+            // Verify progress callbacks were emitted with expected metadata.
+            assert!(!progress_events.is_empty());
+            assert!(progress_events
+                .iter()
+                .all(|event| event.tool_id == package.id));
+            let last = progress_events.last().unwrap();
+            assert_eq!(last.downloaded, VALID_WASM.len() as u64);
+            assert_eq!(last.total, Some(VALID_WASM.len() as u64));
+
+            // Offline load and idempotent reinstall after server has shut down.
+            assert_eq!(load_at(&root, package).unwrap().unwrap(), VALID_WASM);
+            assert_eq!(
+                install_at(&root, package, download_local(&source, package, |_| {}))
+                    .await
+                    .unwrap(),
+                VALID_WASM
+            );
+        });
+    }
+
+    #[test]
+    fn lists_installed_tools_and_uninstalls_idempotently() {
+        let package = lookup_package("password-generator").unwrap();
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path().join("tools");
+
+        assert!(list_installed_at(&root).unwrap().is_empty());
+
+        tauri::async_runtime::block_on(async {
+            let (source, server) = serve_once(VALID_WASM.to_vec());
+            install_at(&root, package, download_local(&source, package, |_| {}))
+                .await
+                .unwrap();
+            server.join().unwrap();
+        });
+
+        assert_eq!(
+            list_installed_at(&root).unwrap(),
+            vec!["password-generator".to_string()]
+        );
+
+        uninstall_at(&root, package).unwrap();
+        assert!(!tool_dir(&root, package).exists());
+        assert!(list_installed_at(&root).unwrap().is_empty());
+
+        // Uninstalling an already-absent package succeeds (NotFound treated as Ok).
+        uninstall_at(&root, package).unwrap();
+    }
+
+    #[test]
+    fn resolves_decoupled_remote_urls_and_enforces_https() {
+        let package = lookup_package("password-generator").unwrap();
+        let urls = resolve_remote_urls(&manifest().base_urls, package).unwrap();
+        assert_eq!(
+            urls,
+            vec![
+                "https://kyranhsiao.github.io/tio-tools/tools/password-generator/1.0.0/password-generator.wasm",
+                "https://raw.githubusercontent.com/kyranhsiao/tio-tools/main/tools/password-generator/1.0.0/password-generator.wasm",
+            ]
+        );
+
+        let mut custom = package.clone();
+        custom.url = Some("https://cdn.example.com/custom.wasm".to_string());
+        assert_eq!(
+            resolve_remote_urls(&manifest().base_urls, &custom).unwrap(),
+            vec!["https://cdn.example.com/custom.wasm"]
+        );
+
+        custom.url = Some("http://insecure.example.com/custom.wasm".to_string());
+        assert!(resolve_remote_urls(&manifest().base_urls, &custom).is_err());
     }
 }

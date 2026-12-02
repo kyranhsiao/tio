@@ -1,0 +1,24 @@
+{
+    "baseUrls": [
+        "https://kyranhsiao.github.io/tio-tools",
+        "https://raw.githubusercontent.com/kyranhsiao/tio-tools/main"
+    ],
+    "packages": [
+        {
+            "id": "password-generator",
+            "version": "1.0.0",
+            "asset": "password-generator.wasm",
+            "kind": "wasm",
+            "sha256": "d3c584049150949ef7a3301afa7f0a3382423897cca369d9e9af8bd71248ca11",
+            "maxBytes": 65536
+        },
+        {
+            "id": "base64-converter",
+            "version": "1.0.0",
+            "asset": "base64-converter.wasm",
+            "kind": "wasm",
+            "sha256": "65907f155c51ea33bfacff311f9bd29951f25ead1549522c7ac5282a73eab381",
+            "maxBytes": 65536
+        }
+    ]
+}
