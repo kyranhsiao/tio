@@ -9,6 +9,7 @@ const currentLocale = writable<Locale>("zh-CN");
 const translations = {
     "zh-CN": {
         appName: "多合一工具箱",
+        appDescription: "本地 · 离线 · 轻量",
         home: "返回 TIO 首页",
         backToToolbox: "返回工具箱",
         language: "界面语言",
@@ -21,6 +22,7 @@ const translations = {
         searchNoResults: "没有找到匹配的工具",
         searchNoResultsHint: "试试换个关键词，或清除搜索查看全部工具",
         allTools: "全部工具",
+        allCategories: "全部",
         searchResults: "搜索结果",
         bundled: "内置",
         downloadable: "可下载",
@@ -143,7 +145,8 @@ const translations = {
         }
     },
     en: {
-        appName: "Tools In One",
+        appName: "All-in-One Toolbox",
+        appDescription: "Local · Offline · Lightweight",
         home: "Return to TIO home page",
         backToToolbox: "Back to toolbox",
         language: "Interface language",
@@ -156,6 +159,7 @@ const translations = {
         searchNoResults: "No matching tools found",
         searchNoResultsHint: "Try another keyword or clear the search to see all tools",
         allTools: "All Tools",
+        allCategories: "All",
         searchResults: "Search Results",
         bundled: "Bundled",
         downloadable: "Downloadable",

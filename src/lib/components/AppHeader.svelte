@@ -1,31 +1,33 @@
 <script lang="ts">
     import { resolve } from "$app/paths";
+    import { page } from "$app/state";
     import { locale, messages, setLocale } from "$lib/i18n";
     import { theme, toggleTheme } from "$lib/theme";
+
+    let scrollY = $state(0);
 </script>
 
-<header class="sticky top-0 z-20 shrink-0 border-b border-gray-200/80 bg-white/80 backdrop-blur-md dark:border-gray-800/80 dark:bg-gray-950/80">
-    <div class="flex h-14 items-center gap-3 px-5 sm:px-6">
+<svelte:window bind:scrollY />
+
+<header class="tio-header sticky top-0 z-20 shrink-0" class:tio-header-scrolled={scrollY > 8}>
+    <div class="tio-shell-width flex h-(--tio-header-height) items-center justify-between gap-3">
         <a
             href={resolve("/")}
-            class="group flex min-w-0 items-center gap-2.5 rounded-lg py-1 pr-1 transition-opacity duration-200 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tio-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-gray-950"
+            class="tio-button tio-ghost -ml-1.5 flex min-w-0 items-center gap-2 px-1.5 py-1"
             aria-label={$messages.home}
         >
-            <img
-                class="size-8 shrink-0 transition-transform duration-200 group-hover:scale-105 sm:size-9"
-                src="/favicon.png"
-                alt=""
-                draggable="false"
-            />
-            <span class="truncate select-none text-lg font-semibold tracking-tight text-gray-900 sm:text-xl dark:text-gray-100">
-                {$messages.appName}
-            </span>
+            <img class="size-8 shrink-0 drop-shadow-xs" src="/favicon.png" alt="" draggable="false" />
+            {#if page.route.id !== "/"}
+                <span class="truncate text-sm font-semibold text-ink select-none">
+                    {$messages.appName}
+                </span>
+            {/if}
         </a>
 
-        <div class="ml-auto flex shrink-0 items-center gap-2">
+        <div class="tio-header-controls flex shrink-0 items-center gap-1 p-1">
             <button
                 type="button"
-                class="grid size-9 cursor-pointer place-items-center rounded-lg border border-gray-200 bg-gray-50 text-gray-600 transition-colors hover:bg-gray-100 hover:text-tio-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tio-500 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 dark:hover:text-tio-400"
+                class="tio-button tio-ghost grid size-7 place-items-center"
                 onclick={toggleTheme}
                 aria-label={$theme === "dark" ? $messages.switchToLight : $messages.switchToDark}
                 title={$theme === "dark" ? $messages.switchToLight : $messages.switchToDark}
@@ -43,7 +45,7 @@
             </button>
 
             <div
-                class="flex shrink-0 gap-1 rounded-lg border border-gray-200 bg-gray-50 p-1 dark:border-gray-800 dark:bg-gray-900"
+                class="flex items-center gap-0.5"
                 role="group"
                 aria-label={$messages.language}
             >
@@ -51,14 +53,14 @@
                     type="button"
                     lang="zh-CN"
                     aria-pressed={$locale === "zh-CN"}
-                    class="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-gray-500 transition hover:text-tio-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tio-500 aria-pressed:bg-white aria-pressed:text-tio-700 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-tio-400 dark:aria-pressed:bg-gray-800 dark:aria-pressed:text-tio-400"
+                    class="tio-button tio-ghost min-h-7 min-w-8 px-2 text-xs font-medium"
                     onclick={() => setLocale("zh-CN")}
                 >中文</button>
                 <button
                     type="button"
                     lang="en"
                     aria-pressed={$locale === "en"}
-                    class="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-gray-500 transition hover:text-tio-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tio-500 aria-pressed:bg-white aria-pressed:text-tio-700 aria-pressed:shadow-sm dark:text-gray-400 dark:hover:text-tio-400 dark:aria-pressed:bg-gray-800 dark:aria-pressed:text-tio-400"
+                    class="tio-button tio-ghost min-h-7 min-w-8 px-2 text-xs font-medium"
                     onclick={() => setLocale("en")}
                 >EN</button>
             </div>

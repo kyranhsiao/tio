@@ -50,23 +50,23 @@
 </script>
 
 <section
-    class="mt-6 max-w-2xl overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xs dark:border-gray-800 dark:bg-gray-900"
+    class="tio-panel mt-6 max-w-2xl overflow-hidden"
     aria-labelledby="install-tool-title"
 >
     <div class="p-5 sm:p-6">
         <div class="flex items-start gap-4">
-            <div class="grid size-11 shrink-0 place-items-center rounded-xl bg-tio-50 dark:bg-tio-500/15">
-                <img class="size-6" src={icon} alt="" draggable="false" />
+            <div class="tio-icon-tile size-11">
+                <img class="tio-tool-icon size-6" src={icon} alt="" draggable="false" />
             </div>
             <div class="min-w-0 flex-1">
-                <h2 id="install-tool-title" class="text-base font-semibold text-gray-900 dark:text-gray-100">{title}</h2>
-                <p class="mt-1 text-sm leading-6 text-gray-600 dark:text-gray-400">
+                <h2 id="install-tool-title" class="text-base font-semibold">{title}</h2>
+                <p class="mt-1 text-sm leading-6 text-secondary">
                     {status === "browser" ? desktopOnlyMessage : description}
                 </p>
 
                 {#if status === "checking"}
-                    <p role="status" class="mt-4 inline-flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
-                        <svg class="size-4 animate-spin text-tio-600 dark:text-tio-400" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <p role="status" class="mt-4 inline-flex items-center gap-2 text-sm text-muted">
+                        <svg class="size-4 motion-safe:animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                             <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" />
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v3a5 5 0 0 0-5 5H4Z" />
                         </svg>
@@ -75,12 +75,12 @@
                 {:else if status === "idle" || status === "installing"}
                     <button
                         type="button"
-                        class="mt-4 inline-flex min-h-10 items-center gap-2 rounded-lg bg-tio-600 px-4 text-sm font-medium text-white transition-colors enabled:cursor-pointer enabled:hover:bg-tio-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tio-600 disabled:cursor-not-allowed disabled:opacity-60"
+                        class="tio-button tio-primary mt-4 inline-flex min-h-10 items-center gap-2 px-4 text-sm font-medium"
                         disabled={status === "installing"}
                         onclick={onInstall}
                     >
                         {#if status === "installing"}
-                            <svg class="size-4 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                            <svg class="size-4 motion-safe:animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" />
                                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 0 1 8-8v3a5 5 0 0 0-5 5H4Z" />
                             </svg>
@@ -93,24 +93,25 @@
                     {#if status === "installing" && progress}
                         <div role="status" class="mt-3 max-w-xs space-y-1.5">
                             {#if downloadPercent !== null}
-                                <div class="flex items-center justify-between text-xs text-gray-600 tabular-nums dark:text-gray-400">
+                                <div class="flex items-center justify-between text-xs text-secondary tabular-nums">
                                     <span>{$messages.downloadingProgress}</span>
                                     <span>{downloadPercent}%</span>
                                 </div>
                                 <div
                                     role="progressbar"
+                                    aria-label={$messages.downloadingProgress}
                                     aria-valuenow={downloadPercent}
                                     aria-valuemin={0}
                                     aria-valuemax={100}
-                                    class="h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"
+                                    class="h-1.5 w-full overflow-hidden rounded-full bg-recessed"
                                 >
                                     <div
-                                        class="h-full rounded-full bg-tio-600 transition-[width] duration-150 dark:bg-tio-400"
-                                        style={`width: ${downloadPercent}%`}
+                                        class="h-full origin-left rounded-full bg-(--tio-primary-fill) motion-safe:transition-transform motion-safe:duration-150 dark:bg-(--tio-focus)"
+                                        style:transform={`scaleX(${downloadPercent / 100})`}
                                     ></div>
                                 </div>
                             {:else}
-                                <p class="text-xs text-gray-600 tabular-nums dark:text-gray-400">
+                                <p class="text-xs text-secondary tabular-nums">
                                     {$messages.downloadingBytes} {formatBytes(progress.downloaded)}
                                 </p>
                             {/if}

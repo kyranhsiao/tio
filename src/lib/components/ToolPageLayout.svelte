@@ -6,17 +6,18 @@
     type Props = {
         title: string;
         description: string;
+        icon?: string;
         children: Snippet;
     };
 
-    let { title, description, children }: Props = $props();
+    let { title, description, icon, children }: Props = $props();
 </script>
 
-<main class="flex-1 bg-[#f6f7fa] px-4 py-6 text-gray-900 sm:px-8 sm:py-8 dark:bg-gray-950 dark:text-gray-100">
-    <div class="mx-auto max-w-6xl">
+<main class="flex-1 pt-4 pb-6 sm:pt-5 sm:pb-8">
+    <div class="tio-shell-width">
         <a
             href={resolve("/")}
-            class="inline-flex min-h-8 items-center gap-1.5 rounded-md px-1 -ml-1 text-sm font-medium text-gray-600 transition-colors hover:text-tio-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tio-600 dark:text-gray-400 dark:hover:text-tio-400"
+            class="tio-button tio-ghost -ml-2 inline-flex min-h-8 items-center gap-2 rounded-full px-2 text-sm font-medium"
         >
             <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="m12 19-7-7 7-7m-7 7h14" />
@@ -24,8 +25,17 @@
             {$messages.backToToolbox}
         </a>
 
-        <h1 class="mt-3 text-[28px] leading-9 font-semibold tracking-tight text-gray-900 sm:text-[34px] sm:leading-10 dark:text-gray-50">{title}</h1>
-        <p class="mt-1.5 text-sm leading-6 text-gray-600 dark:text-gray-400">{description}</p>
+        <div class="mt-3 flex items-start gap-3">
+            {#if icon}
+                <span class="tio-icon-tile size-10">
+                    <img class="tio-tool-icon size-6" src={icon} alt="" draggable="false" />
+                </span>
+            {/if}
+            <div class="min-w-0">
+                <h1 class="text-[26px] leading-8 font-semibold tracking-tight sm:text-[30px] sm:leading-9">{title}</h1>
+                <p class="mt-1 text-sm leading-6 text-secondary">{description}</p>
+            </div>
+        </div>
 
         {@render children()}
     </div>

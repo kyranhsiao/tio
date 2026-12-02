@@ -2,83 +2,639 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@property --tio-beam-angle {
+    syntax: "<angle>";
+    inherits: false;
+    initial-value: 0deg;
+}
+
+@keyframes tio-border-beam {
+    from { --tio-beam-angle: 0deg; }
+    to { --tio-beam-angle: 360deg; }
+}
+
+@keyframes tio-search-beam-travel {
+    from { offset-distance: 0%; }
+    to { offset-distance: 100%; }
+}
+
 @theme {
-    --color-tio-50: #eef2ff;
-    --color-tio-100: #e0e7ff;
-    --color-tio-400: #818cf8;
-    --color-tio-500: #6366f1;
-    --color-tio-600: #4f46e5;
-    --color-tio-700: #4338ca;
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    --font-mono: "SF Mono", ui-monospace, Menlo, "PingFang SC", "Microsoft YaHei", monospace;
+    --color-tio-50: #edf7f1;
+    --color-tio-100: #d5ede0;
+    --color-tio-300: #74c69d;
+    --color-tio-400: #3ba36f;
+    --color-tio-500: #228b56;
+    --color-tio-600: #1a7346;
+    --color-tio-700: #135a36;
+}
+
+@theme inline {
+    --color-canvas: var(--tio-canvas);
+    --color-surface: var(--tio-surface);
+    --color-recessed: var(--tio-recessed);
+    --color-hover: var(--tio-hover);
+    --color-hairline: var(--tio-hairline);
+    --color-edge: var(--tio-edge);
+    --color-ink: var(--tio-ink);
+    --color-secondary: var(--tio-secondary);
+    --color-muted: var(--tio-muted);
+    --color-accent: var(--tio-accent);
+    --color-accent-well: var(--tio-accent-well);
 }
 
 @layer base {
     :root {
-        --tio-radial-glow: color-mix(in srgb, var(--color-tio-100) 90%, transparent);
-        --tio-canvas: #ffffff;
+        color-scheme: light;
+        /* Keep scrolling tool pages centered with classic scrollbars. */
+        scrollbar-gutter: stable both-edges;
+        --tio-header-height: 3.25rem;
+        --tio-canvas: #f4f6f7;
+        --tio-surface: #ffffff;
+        --tio-recessed: #eceff1;
+        --tio-hover: #e3e7ea;
+        --tio-hairline: #dfe3e7;
+        --tio-edge: #c8cfd6;
+        --tio-ink: #15191c;
+        --tio-secondary: #4a525a;
+        /* Muted ink must reach 4.5:1 even on hover and recessed surfaces. */
+        --tio-muted: #5a636c;
+        --tio-accent: var(--color-tio-700);
+        --tio-focus: var(--color-tio-600);
+        --tio-accent-well: var(--color-tio-50);
+        --tio-primary-fill: var(--color-tio-600);
+        --tio-primary-hover: var(--color-tio-700);
+        --tio-primary-ink: #ffffff;
+        --tio-confirmed-fill: var(--color-tio-700);
+        --tio-wash: #eef5f0;
+        --tio-hero-wash: #c4ead6;
+        --tio-hero-description: #3c584b;
+        --tio-grid-dot: rgb(26 115 70 / 0.1);
+        --tio-beam-stops: rgb(186 233 208 / 0) 0deg, #bae9d0 24deg, #7ed6aa 46deg,
+            #3eb077 62deg, #7ed6aa 78deg, #bae9d0 100deg, rgb(186 233 208 / 0) 124deg;
+        --tio-beam-static: linear-gradient(120deg, #bae9d0, #3eb077 50%, #bae9d0);
+        --tio-beam-focus: linear-gradient(120deg, var(--tio-beam-outline), #3eb077 50%, var(--tio-beam-outline));
+        --tio-beam-spot: #3eb077, #56b887 34%, #6abb94 68%, rgb(106 187 148 / 0);
+        --tio-beam-outline: #72bd99;
+        --tio-beam-halo: rgb(82 183 136 / 0.15);
+        --tio-header-shadow: 0 6px 18px rgb(23 26 29 / 0.06);
+        --tio-checker: #dfe4e8;
+        --tio-panel-shadow: 0 1px 2px rgb(23 26 29 / 0.05), 0 5px 14px rgb(23 26 29 / 0.04);
+        --tio-raised-shadow: 0 2px 4px rgb(23 26 29 / 0.06), 0 10px 24px rgb(23 26 29 / 0.08);
+        --tio-control-shadow: 0 1px 2px rgb(23 26 29 / 0.09), 0 2px 4px rgb(23 26 29 / 0.05);
     }
 
     .dark {
-        --tio-radial-glow: color-mix(in srgb, var(--color-tio-600) 22%, transparent);
-        --tio-canvas: #030712;
+        color-scheme: dark;
+        --tio-canvas: #141618;
+        --tio-surface: #1c1f22;
+        --tio-recessed: #23272b;
+        --tio-hover: #2b3035;
+        --tio-hairline: #2d3237;
+        --tio-edge: #3e454c;
+        --tio-ink: #eef1f2;
+        --tio-secondary: #b5bcc3;
+        --tio-muted: #9aa3ac;
+        --tio-accent: #74d39f;
+        --tio-focus: #58b983;
+        --tio-accent-well: #152d21;
+        --tio-primary-fill: #1b633f;
+        --tio-primary-hover: #22784d;
+        --tio-primary-ink: #f3f6f4;
+        --tio-confirmed-fill: #153d29;
+        --tio-wash: #191f1d;
+        --tio-hero-wash: #214b36;
+        --tio-hero-description: #b3cabd;
+        --tio-grid-dot: rgb(116 211 159 / 0.095);
+        --tio-beam-stops: rgb(27 99 63 / 0) 0deg, #1b633f 24deg, #3aa36c 46deg,
+            #8ee2b4 62deg, #3aa36c 78deg, #1b633f 100deg, rgb(27 99 63 / 0) 124deg;
+        --tio-beam-static: linear-gradient(120deg, #1b633f, #8ee2b4 50%, #1b633f);
+        --tio-beam-focus: linear-gradient(120deg, var(--tio-beam-outline), #8ee2b4 50%, var(--tio-beam-outline));
+        --tio-beam-spot: #8ee2b4, #54b283 34%, #3c825e 68%, rgb(60 130 94 / 0);
+        --tio-beam-outline: #356e51;
+        --tio-beam-halo: rgb(88 185 131 / 0.13);
+        --tio-header-shadow: 0 6px 18px rgb(0 0 0 / 0.18);
+        --tio-checker: #2a2f34;
+        --tio-panel-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 2px 6px rgb(0 0 0 / 0.22), 0 6px 16px rgb(0 0 0 / 0.16);
+        --tio-raised-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 3px 8px rgb(0 0 0 / 0.26), 0 12px 24px rgb(0 0 0 / 0.26);
+        --tio-control-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 1px 3px rgb(0 0 0 / 0.24), 0 2px 5px rgb(0 0 0 / 0.14);
     }
 
     body {
         background-color: var(--tio-canvas);
-        color: #111827;
+        color: var(--tio-ink);
+        font-family: var(--font-sans);
+        font-feature-settings: "kern" 1, "liga" 1;
+        -webkit-font-smoothing: antialiased;
     }
 
-    .dark body {
-        color: #f3f4f6;
+    ::selection {
+        background: var(--color-tio-100);
+        color: var(--color-tio-700);
+    }
+
+    .dark ::selection {
+        background: #1f5c3e;
+        color: var(--tio-primary-ink);
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--tio-focus);
+        outline-offset: 2px;
+    }
+
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: var(--tio-edge) transparent;
+    }
+
+    ::-webkit-scrollbar {
+        width: 8px;
+        height: 8px;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        border: 2px solid transparent;
+        border-radius: 9999px;
+        background: var(--tio-edge) padding-box;
     }
 }
 
-@utility bg-tio-radial {
-    background:
-        radial-gradient(
-            circle at 50% 6%,
-            var(--tio-radial-glow),
-            transparent 32rem
-        ),
-        var(--tio-canvas);
-}
+@layer components {
+    .tio-shell-width {
+        width: 100%;
+        max-width: 68rem;
+        margin-inline: auto;
+        padding-inline: clamp(1rem, calc(5vw - 1rem), 2rem);
+    }
 
-/* Custom range slider styling for password length control */
-input[type="range"].tio-slider {
-    -webkit-appearance: none;
-    appearance: none;
-    height: 6px;
-    border-radius: 9999px;
-    background: #e5e7eb;
-    outline: none;
-}
+    .tio-header::before {
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background: linear-gradient(
+            color-mix(in srgb, var(--tio-canvas) 94%, transparent),
+            color-mix(in srgb, var(--tio-canvas) 78%, transparent)
+        );
+        -webkit-backdrop-filter: blur(14px);
+        backdrop-filter: blur(14px);
+        box-shadow: var(--tio-header-shadow);
+        opacity: 0;
+        transition: opacity 180ms ease-out;
+        content: "";
+    }
 
-.dark input[type="range"].tio-slider {
-    background: #374151;
-}
+    .tio-header-scrolled::before {
+        opacity: 1;
+    }
 
-input[type="range"].tio-slider::-webkit-slider-thumb {
-    -webkit-appearance: none;
-    appearance: none;
-    width: 18px;
-    height: 18px;
-    border-radius: 9999px;
-    background: var(--color-tio-600);
-    border: 2px solid #ffffff;
-    box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
-    cursor: pointer;
-    transition: transform 150ms ease, background-color 150ms ease;
-}
+    .tio-header-controls {
+        border-radius: 0.75rem;
+        background-color: color-mix(in srgb, var(--tio-recessed) 64%, transparent);
+    }
 
-.dark input[type="range"].tio-slider::-webkit-slider-thumb {
-    background: var(--color-tio-400);
-    border-color: #111827;
-}
+    :root:has(.tio-launcher) {
+        --tio-launcher-top: clamp(1rem, calc(55svh - 18.5rem), 9rem);
+        --tio-launcher-gap: clamp(1.25rem, calc(9svh - 1.5rem), 3rem);
+        --tio-launcher-bottom: clamp(1rem, calc(8svh - 1.625rem), 2.5rem);
+        --tio-hero-center: calc(var(--tio-header-height) + var(--tio-launcher-top) + 2.5rem);
+        scrollbar-gutter: auto;
+        background-color: var(--tio-canvas);
+        background-image:
+            radial-gradient(ellipse min(35rem, 67vw) clamp(9rem, 29svh, 15rem) at 50% var(--tio-hero-center), var(--tio-hero-wash), transparent),
+            linear-gradient(180deg, var(--tio-wash), var(--tio-canvas) calc(var(--tio-hero-center) + 13rem));
+    }
 
-input[type="range"].tio-slider::-webkit-slider-thumb:hover {
-    transform: scale(1.1);
-}
+    body:has(.tio-launcher) {
+        background-color: transparent;
+    }
 
-input[type="range"].tio-slider:focus-visible::-webkit-slider-thumb {
-    outline: 2px solid var(--color-tio-600);
-    outline-offset: 2px;
+    .tio-launcher {
+        position: relative;
+        isolation: isolate;
+    }
+
+    .tio-launcher::before {
+        position: absolute;
+        inset: 0 0 auto;
+        z-index: -1;
+        height: min(100svh, 52rem);
+        pointer-events: none;
+        background: radial-gradient(circle, var(--tio-grid-dot) 0.55px, transparent 1px) 50% 0 / 16px 16px;
+        mask-image: radial-gradient(ellipse 54% 44% at 50% var(--tio-hero-center), black, rgb(0 0 0 / 0.22) 60%, transparent);
+        content: "";
+    }
+
+    .tio-launcher-content {
+        padding-block: var(--tio-launcher-top) var(--tio-launcher-bottom);
+    }
+
+    .tio-launcher-title {
+        font-size: clamp(2rem, calc(1.125rem + 4svh), 3.25rem);
+        font-weight: 650;
+        line-height: 1.1;
+        letter-spacing: 0.005em;
+    }
+
+    .tio-launcher-title:lang(en) {
+        letter-spacing: -0.045em;
+    }
+
+    .tio-launcher-description {
+        margin-block-end: clamp(1rem, 2.6svh, 1.5rem);
+        color: var(--tio-hero-description);
+    }
+
+    .tio-launcher-tools {
+        margin-block-start: var(--tio-launcher-gap);
+    }
+
+    .tio-launcher-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    @media (min-width: 35rem) {
+        .tio-launcher-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (min-width: 38rem) {
+        .tio-launcher-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+    }
+
+    .tio-panel,
+    .tio-card,
+    .tio-kbd {
+        border: 1px solid var(--tio-hairline);
+        background-color: var(--tio-surface);
+        box-shadow: var(--tio-panel-shadow);
+    }
+
+    .tio-panel,
+    .tio-card {
+        border-radius: 1rem;
+    }
+
+    .tio-card {
+        transition: translate 180ms ease-out, box-shadow 180ms ease-out;
+    }
+
+    .tio-card::before,
+    .tio-search-beam {
+        position: absolute;
+        inset: -1px;
+        border-radius: inherit;
+        padding: 1.5px;
+        pointer-events: none;
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor;
+        mask-composite: exclude;
+        opacity: 0;
+        transition: opacity 180ms ease-out;
+    }
+
+    .tio-card::before {
+        background: conic-gradient(from var(--tio-beam-angle, 0deg), var(--tio-beam-stops));
+        content: "";
+    }
+
+    .tio-card:focus-within {
+        z-index: 1;
+    }
+
+    .tio-card:has(.tio-menu) {
+        z-index: 2;
+    }
+
+    @media (hover: hover) {
+        .tio-card:hover {
+            box-shadow: var(--tio-raised-shadow);
+            translate: 0 -2px;
+        }
+
+        .tio-card:hover::before {
+            opacity: 1;
+            animation: tio-border-beam 3.2s linear infinite;
+        }
+
+        .tio-card:hover .tio-icon-tile {
+            border-color: color-mix(in srgb, var(--tio-focus) 30%, var(--tio-hairline));
+            background-color: var(--tio-accent-well);
+        }
+    }
+
+    .tio-card:active {
+        translate: 0 0;
+    }
+
+    .tio-menu {
+        border-color: var(--tio-edge);
+        box-shadow: var(--tio-raised-shadow);
+    }
+
+    .tio-search {
+        --tio-search-radius: 0.75rem;
+        border-radius: var(--tio-search-radius);
+        transition: border-color 180ms ease-out, box-shadow 180ms ease-out;
+    }
+
+    @media (hover: hover) {
+        .tio-search:hover {
+            border-color: var(--tio-edge);
+        }
+    }
+
+    .tio-search:focus-within {
+        border-color: var(--tio-beam-outline);
+        box-shadow: var(--tio-panel-shadow), 0 0 0 3px var(--tio-beam-halo);
+    }
+
+    .tio-search-beam {
+        overflow: clip;
+        background: var(--tio-beam-focus);
+    }
+
+    .tio-search-beam-spot {
+        display: none;
+    }
+
+    .tio-search:focus-within .tio-search-beam {
+        opacity: 1;
+    }
+
+    @supports (offset-path: inset(1px round 1rem)) {
+        @media (prefers-reduced-motion: no-preference) {
+            .tio-search-beam {
+                background: none;
+            }
+
+            .tio-search-beam-spot {
+                position: absolute;
+                inset: 0 auto auto 0;
+                display: block;
+                width: 8rem;
+                height: 8rem;
+                background: radial-gradient(circle closest-side, var(--tio-beam-spot));
+                /* Center the spot on the 1.5px mask; matching easing slopes keep the loop continuous. */
+                offset-path: inset(0.75px round calc(var(--tio-search-radius) - 0.75px));
+                offset-rotate: 0deg;
+                animation: tio-search-beam-travel 4.8s cubic-bezier(0.42, 0.30, 0.58, 0.70) infinite paused;
+            }
+
+            .tio-search:focus-within .tio-search-beam-spot {
+                animation-play-state: running;
+            }
+        }
+    }
+
+    .tio-search input:focus {
+        outline: none;
+    }
+
+    @media (forced-colors: active) {
+        .tio-search:focus-within {
+            outline: 2px solid Highlight;
+            outline-offset: 2px;
+        }
+    }
+
+    .tio-kbd {
+        border-radius: 0.375rem;
+        padding: 0.125rem 0.375rem;
+        color: var(--tio-muted);
+        font: 500 0.75rem/1rem var(--font-sans);
+        box-shadow: var(--tio-control-shadow);
+    }
+
+    .tio-icon-tile {
+        display: grid;
+        flex-shrink: 0;
+        place-items: center;
+        border: 1px solid var(--tio-hairline);
+        border-radius: 0.75rem;
+        background-color: var(--tio-recessed);
+    }
+
+    .tio-card .tio-icon-tile {
+        transition: background-color 180ms ease-out, border-color 180ms ease-out;
+    }
+
+    .dark .tio-tool-icon {
+        filter: brightness(0) invert(0.86);
+    }
+
+    .tio-button,
+    .tio-segment {
+        cursor: pointer;
+        border-radius: 0.5rem;
+        transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out, scale 150ms ease-out;
+    }
+
+    .tio-button:active:not(:disabled),
+    .tio-segment:active {
+        scale: 0.985;
+    }
+
+    .tio-button:disabled {
+        background-color: var(--tio-recessed);
+        color: var(--tio-muted);
+        box-shadow: none;
+        cursor: not-allowed;
+    }
+
+    .tio-secondary {
+        border: 1px solid var(--tio-edge);
+        background-color: var(--tio-surface);
+        color: var(--tio-secondary);
+    }
+
+    .tio-ghost {
+        color: var(--tio-secondary);
+    }
+
+    .tio-secondary:hover:not(:disabled, .tio-confirmed-soft),
+    .tio-ghost:hover:not(:disabled) {
+        background-color: var(--tio-hover);
+        color: var(--tio-ink);
+    }
+
+    .tio-header-controls .tio-button[aria-pressed="true"] {
+        background-color: color-mix(in srgb, var(--tio-accent-well) 72%, var(--tio-surface));
+        color: var(--tio-accent);
+    }
+
+    .tio-primary,
+    .tio-confirmed {
+        border: 1px solid transparent;
+        box-shadow: var(--tio-control-shadow);
+    }
+
+    .tio-primary {
+        background-color: var(--tio-primary-fill);
+        color: var(--tio-primary-ink);
+    }
+
+    .tio-primary:hover:not(:disabled) {
+        background-color: var(--tio-primary-hover);
+    }
+
+    .tio-confirmed {
+        background-color: var(--tio-confirmed-fill);
+        color: var(--tio-primary-ink);
+    }
+
+    .dark .tio-confirmed {
+        border-color: color-mix(in srgb, var(--tio-focus) 42%, var(--tio-hairline));
+    }
+
+    .tio-confirmed:hover:not(:disabled) {
+        background-color: color-mix(in srgb, var(--tio-confirmed-fill) 78%, var(--tio-primary-fill));
+    }
+
+    .tio-confirmed-soft {
+        border: 1px solid color-mix(in srgb, var(--tio-focus) 28%, var(--tio-hairline));
+        background-color: var(--tio-accent-well);
+        color: var(--tio-accent);
+    }
+
+    .tio-segments {
+        display: inline-flex;
+        gap: 2px;
+        border: 1px solid var(--tio-hairline);
+        border-radius: 0.75rem;
+        background-color: var(--tio-recessed);
+        padding: 3px;
+    }
+
+    .tio-segment {
+        border: 1px solid transparent;
+        color: var(--tio-secondary);
+    }
+
+    .tio-segment:hover {
+        color: var(--tio-ink);
+    }
+
+    .tio-segment[aria-pressed="true"],
+    .tio-segment[aria-selected="true"] {
+        border-color: color-mix(in srgb, var(--tio-focus) 28%, var(--tio-hairline));
+        background-color: var(--tio-surface);
+        color: var(--tio-accent);
+        box-shadow: var(--tio-control-shadow);
+    }
+
+    .dark .tio-segment[aria-pressed="true"],
+    .dark .tio-segment[aria-selected="true"] {
+        border-color: color-mix(in srgb, var(--tio-focus) 42%, var(--tio-hairline));
+        background-color: var(--tio-accent-well);
+        color: var(--tio-ink);
+    }
+
+    .tio-chip.tio-secondary:has(:checked) {
+        border-color: color-mix(in srgb, var(--tio-focus) 35%, var(--tio-hairline));
+        background-color: var(--tio-accent-well);
+        color: var(--tio-accent);
+    }
+
+    .tio-chip:has(:focus-visible) {
+        outline: 2px solid var(--tio-focus);
+        outline-offset: 2px;
+    }
+
+    .tio-editor::placeholder {
+        color: var(--tio-muted);
+        opacity: 1;
+    }
+
+    .tio-editor:focus-visible {
+        outline-offset: -2px;
+    }
+
+    .tio-checkerboard {
+        background-color: var(--tio-recessed);
+        background-image: conic-gradient(var(--tio-checker) 25%, transparent 0 50%, var(--tio-checker) 0 75%, transparent 0);
+        background-size: 16px 16px;
+    }
+
+    /* Fill the track as the password length changes. */
+    input[type="range"].tio-slider {
+        --slider-track: color-mix(in srgb, var(--tio-muted) 72%, var(--tio-surface));
+        --slider-fill: linear-gradient(to right, var(--tio-focus) var(--slider-progress, 0%), var(--slider-track) var(--slider-progress, 0%));
+        appearance: none;
+        min-width: 0;
+        height: 28px;
+        border-radius: 0.5rem;
+        background: transparent;
+        cursor: pointer;
+    }
+
+    .tio-slider::-webkit-slider-runnable-track {
+        height: 6px;
+        border-radius: 9999px;
+        background: var(--slider-fill);
+    }
+
+    .tio-slider::-moz-range-track {
+        height: 6px;
+        border-radius: 9999px;
+        background: var(--slider-fill);
+    }
+
+    .tio-slider::-webkit-slider-thumb {
+        appearance: none;
+        width: 18px;
+        height: 18px;
+        margin-top: -6px;
+        border: 1px solid var(--tio-focus);
+        border-radius: 50%;
+        background: var(--tio-surface);
+        box-shadow: var(--tio-control-shadow);
+    }
+
+    .tio-slider::-moz-range-thumb {
+        width: 16px;
+        height: 16px;
+        border: 1px solid var(--tio-focus);
+        border-radius: 50%;
+        background: var(--tio-surface);
+        box-shadow: var(--tio-control-shadow);
+    }
+
+    .tio-slider:hover::-webkit-slider-thumb,
+    .tio-slider:focus-visible::-webkit-slider-thumb {
+        background-color: var(--tio-accent-well);
+    }
+
+    .tio-slider:hover::-moz-range-thumb,
+    .tio-slider:focus-visible::-moz-range-thumb {
+        background-color: var(--tio-accent-well);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .tio-header::before,
+        .tio-card,
+        .tio-card::before,
+        .tio-card .tio-icon-tile,
+        .tio-search,
+        .tio-search-beam,
+        .tio-button,
+        .tio-segment {
+            transition: none;
+        }
+
+        .tio-card:hover {
+            translate: none;
+        }
+
+        .tio-card:hover::before {
+            animation: none;
+            background: var(--tio-beam-static);
+        }
+    }
 }

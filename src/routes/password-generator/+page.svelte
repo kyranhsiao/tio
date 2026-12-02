@@ -49,6 +49,8 @@
     let copy = $derived($messages.passwordGenerator);
     let selection = $derived(selectedGroups.reduce((mask, group) => mask | passwordCharacterGroups[group], 0));
     let validLength = $derived(length !== undefined && Number.isInteger(length) && length >= minPasswordLength && length <= maxPasswordLength);
+    let sliderLength = $derived(validLength && length !== undefined ? length : minPasswordLength);
+    let sliderProgress = $derived((sliderLength - minPasswordLength) / (maxPasswordLength - minPasswordLength) * 100);
     let canGenerate = $derived(installation === "idle" && generator !== null && selection !== 0 && validLength);
 
     let charsetSize = $derived(selectedGroups.reduce((sum, group) => sum + groupSizes[group], 0));
@@ -61,31 +63,31 @@
             return {
                 level: 1,
                 label: copy.strengthLevels.weak,
-                barClass: "bg-rose-500",
-                textClass: "text-rose-600 dark:text-rose-400",
+                barClass: "bg-rose-600 dark:bg-rose-400",
+                textClass: "text-rose-700 dark:text-rose-300",
             };
         }
         if (entropy < 70) {
             return {
                 level: 2,
                 label: copy.strengthLevels.fair,
-                barClass: "bg-amber-500",
-                textClass: "text-amber-600 dark:text-amber-400",
+                barClass: "bg-muted",
+                textClass: "text-muted",
             };
         }
         if (entropy < 100) {
             return {
                 level: 3,
                 label: copy.strengthLevels.strong,
-                barClass: "bg-emerald-500",
-                textClass: "text-emerald-600 dark:text-emerald-400",
+                barClass: "bg-secondary",
+                textClass: "text-secondary",
             };
         }
         return {
             level: 4,
             label: copy.strengthLevels.veryStrong,
             barClass: "bg-tio-600 dark:bg-tio-400",
-            textClass: "text-tio-700 dark:text-tio-400",
+            textClass: "text-accent",
         };
     });
 
@@ -181,10 +183,11 @@
         }
     }
 
+    /** Distinguish digits and symbols in the generated password. */
     function charColorClass(char: string): string {
-        if (/[0-9]/.test(char)) return "text-tio-600 dark:text-tio-400";
-        if (/[^A-Za-z0-9]/.test(char)) return "text-amber-600 dark:text-amber-400";
-        return "text-gray-900 dark:text-gray-100";
+        if (/[0-9]/.test(char)) return "text-secondary";
+        if (/[^A-Za-z0-9]/.test(char)) return "text-accent";
+        return "text-ink";
     }
 </script>
 
@@ -193,10 +196,10 @@
     <meta name="description" content={passwordGeneratorTool.description[$locale]} />
 </svelte:head>
 
-<ToolPageLayout title={passwordGeneratorTool.name[$locale]} description={passwordGeneratorTool.description[$locale]}>
+<ToolPageLayout title={passwordGeneratorTool.name[$locale]} description={passwordGeneratorTool.description[$locale]} icon={generator ? passwordGeneratorTool.icon : undefined}>
     {#if generator}
         <form
-            class="mt-6 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xs dark:border-gray-800 dark:bg-gray-900"
+            class="tio-panel mt-6 overflow-hidden"
             aria-labelledby="password-result"
             onsubmit={generate}
         >
@@ -204,10 +207,10 @@
                 <h2 id="password-result" class="sr-only">{copy.result}</h2>
 
                 <!-- Generated password output box -->
-                <div class="flex flex-wrap items-center gap-4 rounded-xl border border-gray-200 bg-gray-50/90 px-3.5 py-4 sm:px-4 dark:border-gray-800 dark:bg-gray-950/70">
+                <div class="flex flex-wrap items-center gap-4 rounded-xl border border-hairline bg-recessed p-4">
                     <div class="flex min-w-0 basis-full flex-col items-start gap-x-3 gap-y-2 sm:flex-1 sm:basis-auto sm:flex-row sm:items-center">
                         {#if password}
-                            <span class="shrink-0 rounded-md bg-tio-50 px-2 py-1 text-xs font-medium text-tio-700 tabular-nums dark:bg-tio-500/15 dark:text-tio-400">
+                            <span class="shrink-0 rounded-md border border-edge px-2 py-1 text-xs font-medium text-muted tabular-nums">
                                 {password.length} {copy.characterUnit}
                             </span>
                             <p
@@ -218,20 +221,20 @@
                                 {#each Array.from(password) as ch, idx (idx)}<span class={charColorClass(ch)}>{ch}</span>{/each}
                             </p>
                         {:else}
-                            <p class="text-sm leading-5 text-gray-500 dark:text-gray-400">{copy.empty}</p>
+                            <p class="text-sm leading-5 text-muted">{copy.empty}</p>
                         {/if}
                     </div>
 
                     <div class="ml-auto flex shrink-0 items-center gap-2">
                         <button
                             type="submit"
-                            class="grid size-10 place-items-center rounded-lg border border-gray-200 bg-white text-tio-700 transition-colors enabled:cursor-pointer enabled:hover:bg-tio-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tio-600 disabled:cursor-not-allowed disabled:opacity-45 dark:border-gray-700 dark:bg-gray-800 dark:text-tio-400 dark:enabled:hover:bg-gray-700"
+                            class="tio-button tio-secondary grid size-10 place-items-center"
                             title={copy.regenerate}
                             aria-label={copy.regenerate}
                             disabled={!canGenerate}
                         >
                             <svg
-                                class={["size-[18px] transition-transform duration-300", spinning && "-rotate-180"]}
+                                class={["size-[18px] motion-safe:transition-transform motion-safe:duration-300", spinning && "motion-safe:-rotate-180"]}
                                 viewBox="0 0 24 24"
                                 fill="none"
                                 stroke="currentColor"
@@ -246,10 +249,8 @@
                         <button
                             type="button"
                             class={[
-                                "inline-flex min-h-10 min-w-24 items-center justify-center gap-1.5 rounded-lg px-4 text-sm font-medium text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tio-600 disabled:cursor-not-allowed disabled:opacity-50",
-                                copiedRecently
-                                    ? "bg-emerald-600 enabled:cursor-pointer enabled:hover:bg-emerald-700"
-                                    : "bg-tio-600 enabled:cursor-pointer enabled:hover:bg-tio-700"
+                                "tio-button inline-flex min-h-10 min-w-24 items-center justify-center gap-1.5 px-4 text-sm font-medium",
+                                copiedRecently ? "tio-confirmed" : "tio-primary"
                             ]}
                             disabled={!password}
                             onclick={copyPassword}
@@ -268,14 +269,14 @@
 
                 <!-- Strength meter -->
                 {#if strength.level > 0}
-                    <div class="mt-3.5 flex items-center gap-3">
-                        <span class="text-xs font-medium text-gray-500 dark:text-gray-400">{copy.strength}</span>
-                        <div class="grid flex-1 max-w-44 grid-cols-4 gap-1.5" aria-hidden="true">
+                    <div class="mt-4 flex items-center gap-3">
+                        <span class="text-xs font-medium text-secondary">{copy.strength}</span>
+                        <div class="grid max-w-44 flex-1 grid-cols-4 gap-1" aria-hidden="true">
                             {#each [1, 2, 3, 4] as segment (segment)}
                                 <div
                                     class={[
                                         "h-1.5 rounded-full transition-colors duration-200",
-                                        segment <= strength.level ? strength.barClass : "bg-gray-200 dark:bg-gray-800"
+                                        segment <= strength.level ? strength.barClass : "bg-recessed"
                                     ]}
                                 ></div>
                             {/each}
@@ -285,28 +286,25 @@
                 {/if}
 
                 <!-- Controls -->
-                <div class="mt-5 grid gap-5 border-t border-gray-100 pt-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start dark:border-gray-800">
+                <div class="mt-5 grid gap-5 border-t border-hairline pt-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] lg:items-start">
                     <!-- Character groups -->
                     <fieldset class="min-w-0">
-                        <legend class="text-xs font-medium text-gray-500 dark:text-gray-400">{copy.characters}</legend>
-                        <div class="mt-2.5 flex flex-wrap gap-2">
+                        <legend class="text-xs font-semibold text-secondary">{copy.characters}</legend>
+                        <div class="mt-3 flex flex-wrap gap-2">
                             {#each characterGroups as group (group)}
-                                {@const checked = selectedGroups.includes(group)}
-                                <label
-                                    class={[
-                                        "inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-xl border px-3 py-1.5 text-sm font-medium transition-colors select-none",
-                                        checked
-                                            ? "border-tio-500/50 bg-tio-50/80 text-tio-700 dark:border-tio-400/50 dark:bg-tio-500/15 dark:text-tio-400"
-                                            : "border-gray-200 bg-white text-gray-600 hover:border-gray-300 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800/60 dark:text-gray-400 dark:hover:border-gray-600"
-                                    ]}
-                                >
+                                <label class="tio-chip tio-button tio-secondary inline-flex min-h-9 items-center gap-2 px-3 text-sm font-medium select-none">
                                     <input
                                         type="checkbox"
                                         name="password-characters"
                                         value={group}
-                                        class="size-4 shrink-0 accent-tio-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tio-600"
+                                        class="peer sr-only"
                                         bind:group={selectedGroups}
                                     />
+                                    <span class="grid size-4 shrink-0 place-items-center rounded border border-muted bg-surface text-transparent peer-checked:border-(--tio-primary-fill) peer-checked:bg-(--tio-primary-fill) peer-checked:text-(--tio-primary-ink)" aria-hidden="true">
+                                        <svg class="size-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                                            <path d="m3.5 8 3 3 6-6" />
+                                        </svg>
+                                    </span>
                                     {copy.characterGroups[group]}
                                 </label>
                             {/each}
@@ -315,28 +313,24 @@
 
                     <!-- Length slider + presets + number input -->
                     <div class="min-w-0">
-                        <div class="flex items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
                             <div class="flex items-center gap-2">
-                                <label for="password-length" class="text-xs font-medium text-gray-500 dark:text-gray-400">{copy.length}</label>
-                                <span id="password-length-range" class="font-mono text-xs text-gray-400 tabular-nums dark:text-gray-500">{minPasswordLength}–{maxPasswordLength}</span>
+                                <label for="password-length" class="text-xs font-semibold text-secondary">{copy.length}</label>
+                                <span id="password-length-range" class="font-mono text-xs text-muted tabular-nums">{minPasswordLength}–{maxPasswordLength}</span>
                             </div>
-                            <div class="flex items-center gap-1">
+                            <div class="tio-segments items-center rounded-lg p-0.5">
                                 {#each lengthPresets as preset (preset)}
                                     <button
                                         type="button"
-                                        class={[
-                                            "cursor-pointer rounded-md px-2 py-0.5 font-mono text-xs font-medium tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-tio-600",
-                                            length === preset
-                                                ? "bg-tio-600 text-white"
-                                                : "bg-gray-100 text-gray-600 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
-                                        ]}
+                                        class="tio-segment rounded-md px-2 py-0.5 font-mono text-xs font-medium tabular-nums"
+                                        aria-pressed={length === preset}
                                         onclick={() => (length = preset)}
                                     >{preset}</button>
                                 {/each}
                             </div>
                         </div>
 
-                        <div class="mt-2.5 flex items-center gap-3">
+                        <div class="mt-3 flex items-center gap-3">
                             <input
                                 type="range"
                                 aria-label={copy.length}
@@ -344,14 +338,15 @@
                                 max={maxPasswordLength}
                                 step="1"
                                 class="tio-slider flex-1"
-                                value={validLength && length !== undefined ? length : minPasswordLength}
+                                value={sliderLength}
+                                style:--slider-progress={`${sliderProgress}%`}
                                 oninput={(event) => {
                                     length = Number(event.currentTarget.value);
                                 }}
                             />
                             <input
                                 id="password-length"
-                                class="min-h-9 w-20 shrink-0 rounded-lg border border-gray-200 bg-white px-2.5 text-center font-mono text-sm font-medium text-gray-900 tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tio-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100 [&::-webkit-inner-spin-button]:opacity-100"
+                                class="min-h-9 w-20 shrink-0 rounded-lg border border-edge bg-surface px-2.5 text-center font-mono text-sm font-medium tabular-nums [&::-webkit-inner-spin-button]:opacity-100"
                                 type="number"
                                 min={minPasswordLength}
                                 max={maxPasswordLength}
@@ -369,9 +364,9 @@
                         role="status"
                         class={[
                             "mt-4 flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium",
-                            notice.tone === "success" && "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
+                            notice.tone === "success" && "tio-confirmed-soft",
                             notice.tone === "error" && "bg-rose-50 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300",
-                            notice.tone === "neutral" && "bg-gray-50 text-gray-600 dark:bg-gray-800 dark:text-gray-300"
+                            notice.tone === "neutral" && "bg-recessed text-secondary"
                         ]}
                     >
                         {#if notice.tone === "success"}

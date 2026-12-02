@@ -334,6 +334,22 @@
         link.click();
         link.remove();
     }
+
+    /** Switch between the two converter tabs using the standard navigation keys. */
+    function handleTabKeydown(event: KeyboardEvent): void {
+        if (event.key === "Home") {
+            activeTab = "text";
+        } else if (event.key === "End") {
+            activeTab = "image";
+        } else if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+            activeTab = activeTab === "text" ? "image" : "text";
+        } else {
+            return;
+        }
+
+        event.preventDefault();
+        document.getElementById(`base64-${activeTab}-tab`)?.focus();
+    }
 </script>
 
 <svelte:window onpaste={handleWindowPaste} />
@@ -343,69 +359,59 @@
     <meta name="description" content={base64ConverterTool.description[$locale]} />
 </svelte:head>
 
-<ToolPageLayout title={base64ConverterTool.name[$locale]} description={base64ConverterTool.description[$locale]}>
+<ToolPageLayout title={base64ConverterTool.name[$locale]} description={base64ConverterTool.description[$locale]} icon={converter ? base64ConverterTool.icon : undefined}>
     {#if converter}
         <div class="mt-6 space-y-4">
             <div
                 role="tablist"
                 aria-label={copy.modeTabs}
-                class="inline-flex rounded-xl border border-gray-200 bg-gray-100/80 p-1 dark:border-gray-800 dark:bg-gray-900"
+                class="tio-segments"
             >
                 <button
+                    id="base64-text-tab"
                     type="button"
                     role="tab"
                     aria-selected={activeTab === "text"}
-                    class={[
-                        "cursor-pointer rounded-lg px-4 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tio-600",
-                        activeTab === "text"
-                            ? "bg-white text-gray-900 shadow-xs dark:bg-gray-800 dark:text-gray-100"
-                            : "text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200"
-                    ]}
+                    aria-controls={activeTab === "text" ? "base64-text-panel" : undefined}
+                    tabindex={activeTab === "text" ? 0 : -1}
+                    class="tio-segment min-h-8 px-3 text-sm font-medium sm:px-4"
                     onclick={() => (activeTab = "text")}
+                    onkeydown={handleTabKeydown}
                 >
                     {copy.textTab}
                 </button>
                 <button
+                    id="base64-image-tab"
                     type="button"
                     role="tab"
                     aria-selected={activeTab === "image"}
-                    class={[
-                        "cursor-pointer rounded-lg px-4 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tio-600",
-                        activeTab === "image"
-                            ? "bg-white text-gray-900 shadow-xs dark:bg-gray-800 dark:text-gray-100"
-                            : "text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-200"
-                    ]}
+                    aria-controls={activeTab === "image" ? "base64-image-panel" : undefined}
+                    tabindex={activeTab === "image" ? 0 : -1}
+                    class="tio-segment min-h-8 px-3 text-sm font-medium sm:px-4"
                     onclick={() => (activeTab = "image")}
+                    onkeydown={handleTabKeydown}
                 >
                     {copy.imageTab}
                 </button>
             </div>
 
             {#if activeTab === "text"}
-                <section class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xs dark:border-gray-800 dark:bg-gray-900">
-                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 sm:px-5 dark:border-gray-800">
+                <div id="base64-text-panel" role="tabpanel" aria-labelledby="base64-text-tab" class="tio-panel overflow-hidden">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-4 py-3 sm:px-5">
                         <div class="flex flex-wrap items-center gap-2">
-                            <div class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-gray-700 dark:bg-gray-800/70">
+                            <div class="tio-segments rounded-lg p-0.5">
                                 <button
                                     type="button"
-                                    class={[
-                                        "cursor-pointer rounded-md px-3 py-1 text-xs font-medium transition-colors",
-                                        textDirection === "encode"
-                                            ? "bg-tio-600 text-white"
-                                            : "text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100"
-                                    ]}
+                                    aria-pressed={textDirection === "encode"}
+                                    class="tio-segment min-h-7 rounded-md px-3 text-xs font-medium"
                                     onclick={() => (textDirection = "encode")}
                                 >
                                     {copy.encode}
                                 </button>
                                 <button
                                     type="button"
-                                    class={[
-                                        "cursor-pointer rounded-md px-3 py-1 text-xs font-medium transition-colors",
-                                        textDirection === "decode"
-                                            ? "bg-tio-600 text-white"
-                                            : "text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100"
-                                    ]}
+                                    aria-pressed={textDirection === "decode"}
+                                    class="tio-segment min-h-7 rounded-md px-3 text-xs font-medium"
                                     onclick={() => (textDirection = "decode")}
                                 >
                                     {copy.decode}
@@ -413,10 +419,10 @@
                             </div>
 
                             {#if textDirection === "encode"}
-                                <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 select-none hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700">
+                                <label class="tio-button tio-secondary inline-flex min-h-8 items-center gap-2 px-2.5 text-xs font-medium select-none">
                                     <input
                                         type="checkbox"
-                                        class="size-3.5 accent-tio-600"
+                                        class="size-3.5 accent-(--tio-primary-fill)"
                                         bind:checked={urlSafe}
                                     />
                                     {copy.urlSafe}
@@ -427,7 +433,7 @@
                         <div class="flex items-center gap-2">
                             <button
                                 type="button"
-                                class="inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-xs font-medium text-gray-700 transition-colors hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tio-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+                                class="tio-button tio-secondary inline-flex min-h-8 items-center gap-1.5 px-3 text-xs font-medium"
                                 onclick={swapTextDirection}
                             >
                                 <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -437,7 +443,7 @@
                             </button>
                             <button
                                 type="button"
-                                class="min-h-8 rounded-lg px-3 text-xs font-medium text-gray-700 transition-colors enabled:cursor-pointer enabled:hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-45 dark:text-gray-300 dark:enabled:hover:bg-gray-800"
+                                class="tio-button tio-ghost min-h-8 px-3 text-xs font-medium"
                                 disabled={textInput.length === 0}
                                 onclick={() => {
                                     textInput = "";
@@ -450,42 +456,40 @@
                         </div>
                     </div>
 
-                    <div class="grid divide-y divide-gray-200 md:grid-cols-2 md:divide-x md:divide-y-0 dark:divide-gray-800">
+                    <div class="grid divide-y divide-hairline md:grid-cols-2 md:divide-x md:divide-y-0">
                         <div class="flex min-w-0 flex-col">
-                            <div class="flex items-center justify-between border-b border-gray-100 px-4 py-2.5 sm:px-5 dark:border-gray-800/80">
-                                <label for="base64-text-input" class="text-xs font-medium text-gray-600 dark:text-gray-400">
+                            <div class="flex min-h-12 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-hairline px-4 py-2 sm:px-5">
+                                <label for="base64-text-input" class="text-xs font-medium text-secondary">
                                     {textDirection === "encode" ? copy.plainTextLabel : copy.base64Label}
                                 </label>
-                                <span class="font-mono text-xs text-gray-400 tabular-nums dark:text-gray-500">
+                                <span class="font-mono text-xs text-muted tabular-nums">
                                     {number.format(textInput.length)} {copy.chars} · {formatBytes(textInputBytes)}
                                 </span>
                             </div>
                             <textarea
                                 id="base64-text-input"
                                 bind:value={textInput}
-                                class="block min-h-64 w-full flex-1 resize-y bg-transparent px-4 py-3.5 font-mono text-sm leading-6 text-gray-900 outline-none placeholder:text-gray-400 focus-visible:shadow-[inset_0_0_0_2px_var(--color-tio-500)] sm:px-5 dark:text-gray-100 dark:placeholder:text-gray-500"
+                                class="tio-editor block min-h-64 w-full flex-auto resize-y px-4 py-4 font-mono text-sm leading-6 sm:px-5"
                                 placeholder={textDirection === "encode" ? copy.encodePlaceholder : copy.decodePlaceholder}
                                 spellcheck={false}
                                 autocomplete="off"
                             ></textarea>
                         </div>
 
-                        <div class="flex min-w-0 flex-col bg-gray-50/40 dark:bg-gray-950/30">
-                            <div class="flex items-center justify-between gap-2 border-b border-gray-100 px-4 py-2 sm:px-5 dark:border-gray-800/80">
-                                <span class="text-xs font-medium text-gray-600 dark:text-gray-400">
+                        <div class="flex min-w-0 flex-col bg-recessed">
+                            <div class="flex min-h-12 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-hairline px-4 py-2 sm:px-5">
+                                <span class="text-xs font-medium text-secondary">
                                     {textDirection === "encode" ? copy.base64Label : copy.plainTextLabel}
                                 </span>
                                 <div class="flex items-center gap-2">
-                                    <span class="font-mono text-xs text-gray-400 tabular-nums dark:text-gray-500">
+                                    <span class="font-mono text-xs text-muted tabular-nums">
                                         {number.format(textResult.output.length)} {copy.chars} · {formatBytes(textOutputBytes)}
                                     </span>
                                     <button
                                         type="button"
                                         class={[
-                                            "inline-flex min-h-7 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tio-600 disabled:cursor-not-allowed disabled:opacity-45",
-                                            textCopied
-                                                ? "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300"
-                                                : "border-gray-200 bg-white text-gray-600 enabled:cursor-pointer enabled:hover:bg-gray-100 enabled:hover:text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:enabled:hover:bg-gray-700"
+                                            "tio-button tio-secondary inline-flex min-h-7 items-center gap-1 px-2.5 text-xs font-medium",
+                                            textCopied && "tio-confirmed-soft"
                                         ]}
                                         disabled={!textResult.output}
                                         onclick={copyTextOutput}
@@ -521,12 +525,12 @@
                                     aria-label={copy.output}
                                     value={textResult.output}
                                     placeholder={copy.outputPlaceholder}
-                                    class="block min-h-64 w-full flex-1 resize-y bg-transparent px-4 py-3.5 font-mono text-sm leading-6 text-gray-900 outline-none placeholder:text-gray-400 sm:px-5 dark:text-gray-100 dark:placeholder:text-gray-500"
+                                    class="tio-editor block min-h-64 w-full flex-auto resize-y px-4 py-4 font-mono text-sm leading-6 sm:px-5"
                                 ></textarea>
                             {/if}
 
                             {#if textCopyFailed}
-                                <p role="status" class="px-4 pb-3 text-xs font-medium text-rose-600 sm:px-5 dark:text-rose-400">
+                                <p role="status" class="px-4 pb-3 text-xs font-medium text-rose-700 sm:px-5 dark:text-rose-300">
                                     {copy.copyFailed}
                                 </p>
                             {/if}
@@ -534,31 +538,23 @@
                     </div>
 
                     <ToolPrivacyNotice message={copy.local} />
-                </section>
+                </div>
             {:else}
-                <section class="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-xs dark:border-gray-800 dark:bg-gray-900">
-                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 px-4 py-3 sm:px-5 dark:border-gray-800">
-                        <div class="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-gray-700 dark:bg-gray-800/70">
+                <div id="base64-image-panel" role="tabpanel" aria-labelledby="base64-image-tab" class="tio-panel overflow-hidden">
+                    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-4 py-3 sm:px-5">
+                        <div class="tio-segments rounded-lg p-0.5">
                             <button
                                 type="button"
-                                class={[
-                                    "cursor-pointer rounded-md px-3 py-1 text-xs font-medium transition-colors",
-                                    imageDirection === "toBase64"
-                                        ? "bg-tio-600 text-white"
-                                        : "text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100"
-                                ]}
+                                aria-pressed={imageDirection === "toBase64"}
+                                class="tio-segment min-h-7 rounded-md px-3 text-xs font-medium"
                                 onclick={() => (imageDirection = "toBase64")}
                             >
                                 {copy.imageToBase64}
                             </button>
                             <button
                                 type="button"
-                                class={[
-                                    "cursor-pointer rounded-md px-3 py-1 text-xs font-medium transition-colors",
-                                    imageDirection === "toImage"
-                                        ? "bg-tio-600 text-white"
-                                        : "text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-gray-100"
-                                ]}
+                                aria-pressed={imageDirection === "toImage"}
+                                class="tio-segment min-h-7 rounded-md px-3 text-xs font-medium"
                                 onclick={() => (imageDirection = "toImage")}
                             >
                                 {copy.base64ToImage}
@@ -567,17 +563,17 @@
 
                         {#if imageDirection === "toBase64"}
                             <div class="flex flex-wrap items-center gap-2">
-                                <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-gray-200 bg-white px-2.5 py-1 text-xs font-medium text-gray-700 select-none hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700">
+                                <label class="tio-button tio-secondary inline-flex min-h-8 items-center gap-2 px-2.5 text-xs font-medium select-none">
                                     <input
                                         type="checkbox"
-                                        class="size-3.5 accent-tio-600"
+                                        class="size-3.5 accent-(--tio-primary-fill)"
                                         bind:checked={includeDataUrl}
                                     />
                                     {copy.includeDataUrl}
                                 </label>
                                 <button
                                     type="button"
-                                    class="min-h-8 rounded-lg px-3 text-xs font-medium text-gray-700 transition-colors enabled:cursor-pointer enabled:hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-45 dark:text-gray-300 dark:enabled:hover:bg-gray-800"
+                                    class="tio-button tio-ghost min-h-8 px-3 text-xs font-medium"
                                     disabled={!uploadedImage}
                                     onclick={clearUploadedImage}
                                 >
@@ -587,7 +583,7 @@
                         {:else}
                             <button
                                 type="button"
-                                class="min-h-8 rounded-lg px-3 text-xs font-medium text-gray-700 transition-colors enabled:cursor-pointer enabled:hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-45 dark:text-gray-300 dark:enabled:hover:bg-gray-800"
+                                class="tio-button tio-ghost min-h-8 px-3 text-xs font-medium"
                                 disabled={imageBase64Input.length === 0}
                                 onclick={() => (imageBase64Input = "")}
                             >
@@ -602,7 +598,7 @@
                                 bind:this={fileInput}
                                 type="file"
                                 accept="image/*"
-                                class="sr-only"
+                                hidden
                                 onchange={handleFileSelect}
                             />
 
@@ -610,10 +606,10 @@
                                 role="button"
                                 tabindex="0"
                                 class={[
-                                    "flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-8 text-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tio-600",
+                                    "tio-button flex flex-col items-center justify-center rounded-xl border border-dashed px-6 py-8 text-center",
                                     dragging
-                                        ? "border-tio-500 bg-tio-50/70 dark:border-tio-400 dark:bg-tio-500/10"
-                                        : "border-gray-200 bg-gray-50/60 hover:border-tio-400 hover:bg-tio-50/30 dark:border-gray-700 dark:bg-gray-950/40 dark:hover:border-tio-500"
+                                        ? "border-(--tio-focus) bg-hover"
+                                        : "border-edge bg-recessed/60 hover:bg-hover"
                                 ]}
                                 onclick={() => fileInput?.click()}
                                 onkeydown={(event) => {
@@ -629,13 +625,13 @@
                                 ondragleave={() => (dragging = false)}
                                 ondrop={handleDrop}
                             >
-                                <svg class="size-8 text-tio-600 dark:text-tio-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <svg class="size-7 text-secondary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <rect x="3" y="3" width="18" height="18" rx="3" />
                                     <circle cx="8.5" cy="8.5" r="1.5" />
                                     <path d="m21 15-5-5L5 21" />
                                 </svg>
-                                <p class="mt-2.5 text-sm font-medium text-gray-800 dark:text-gray-200">{copy.dropzoneTitle}</p>
-                                <p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{copy.dropzoneHint}</p>
+                                <p class="mt-3 text-sm font-medium">{copy.dropzoneTitle}</p>
+                                <p class="mt-1 text-xs text-muted">{copy.dropzoneHint}</p>
                             </div>
 
                             {#if imageError}
@@ -652,8 +648,8 @@
                             {/if}
 
                             {#if uploadedImage}
-                                <div class="grid gap-4 rounded-xl border border-gray-200 bg-gray-50/70 p-4 sm:grid-cols-[160px_minmax(0,1fr)] dark:border-gray-800 dark:bg-gray-950/40">
-                                    <div class="flex items-center justify-center overflow-hidden rounded-lg border border-gray-200 bg-white p-2 dark:border-gray-800 dark:bg-gray-900">
+                                <div class="grid gap-4 rounded-xl border border-hairline bg-recessed p-4 sm:grid-cols-[160px_minmax(0,1fr)]">
+                                    <div class="tio-checkerboard flex min-h-24 items-center justify-center overflow-hidden rounded-lg border border-hairline p-2">
                                         <img
                                             src={uploadedImage.previewUrl}
                                             alt={uploadedImage.name}
@@ -661,22 +657,22 @@
                                         />
                                     </div>
                                     <div class="flex min-w-0 flex-col justify-between gap-3">
-                                        <dl class="grid grid-cols-2 gap-x-4 gap-y-2 text-xs">
+                                        <dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-xs [&>div]:min-w-0">
                                             <div>
-                                                <dt class="text-gray-500 dark:text-gray-400">{copy.fileName}</dt>
-                                                <dd class="mt-0.5 truncate font-medium text-gray-900 dark:text-gray-100" title={uploadedImage.name}>{uploadedImage.name}</dd>
+                                                <dt class="text-muted">{copy.fileName}</dt>
+                                                <dd class="mt-0.5 truncate font-medium text-ink" title={uploadedImage.name}>{uploadedImage.name}</dd>
                                             </div>
                                             <div>
-                                                <dt class="text-gray-500 dark:text-gray-400">{copy.mimeType}</dt>
-                                                <dd class="mt-0.5 font-mono font-medium text-gray-900 dark:text-gray-100">{uploadedImage.mime}</dd>
+                                                <dt class="text-muted">{copy.mimeType}</dt>
+                                                <dd class="mt-0.5 truncate font-mono font-medium text-ink" title={uploadedImage.mime}>{uploadedImage.mime}</dd>
                                             </div>
                                             <div>
-                                                <dt class="text-gray-500 dark:text-gray-400">{copy.originalSize}</dt>
-                                                <dd class="mt-0.5 font-mono font-medium text-gray-900 tabular-nums dark:text-gray-100">{formatBytes(uploadedImage.size)}</dd>
+                                                <dt class="text-muted">{copy.originalSize}</dt>
+                                                <dd class="mt-0.5 font-mono font-medium text-ink tabular-nums">{formatBytes(uploadedImage.size)}</dd>
                                             </div>
                                             <div>
-                                                <dt class="text-gray-500 dark:text-gray-400">{copy.base64Size}</dt>
-                                                <dd class="mt-0.5 font-mono font-medium text-gray-900 tabular-nums dark:text-gray-100">{formatBytes(imageBase64Output.length)}</dd>
+                                                <dt class="text-muted">{copy.base64Size}</dt>
+                                                <dd class="mt-0.5 font-mono font-medium text-ink tabular-nums">{formatBytes(imageBase64Output.length)}</dd>
                                             </div>
                                         </dl>
 
@@ -684,10 +680,8 @@
                                             <button
                                                 type="button"
                                                 class={[
-                                                    "inline-flex min-h-8 items-center gap-1.5 rounded-lg px-3.5 text-xs font-medium text-white transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tio-600",
-                                                    imageCopied
-                                                        ? "bg-emerald-600 hover:bg-emerald-700"
-                                                        : "cursor-pointer bg-tio-600 hover:bg-tio-700"
+                                                    "tio-button inline-flex min-h-8 items-center gap-1.5 px-3 text-xs font-medium",
+                                                    imageCopied ? "tio-confirmed" : "tio-primary"
                                                 ]}
                                                 onclick={copyImageBase64}
                                             >
@@ -708,24 +702,24 @@
                                     readonly
                                     aria-label={copy.base64Label}
                                     value={imageBase64Output}
-                                    class="block min-h-40 w-full resize-y rounded-xl border border-gray-200 bg-gray-50/70 px-3.5 py-3 font-mono text-xs leading-5 break-all text-gray-800 outline-none dark:border-gray-800 dark:bg-gray-950/60 dark:text-gray-200"
+                                    class="tio-editor block min-h-40 w-full resize-y rounded-xl border border-hairline bg-recessed px-4 py-3 font-mono text-xs leading-5 break-all"
                                 ></textarea>
 
                                 {#if imageCopyFailed}
-                                    <p role="status" class="text-xs font-medium text-rose-600 dark:text-rose-400">
+                                    <p role="status" class="text-xs font-medium text-rose-700 dark:text-rose-300">
                                         {copy.copyFailed}
                                     </p>
                                 {/if}
                             {/if}
                         </div>
                     {:else}
-                        <div class="grid divide-y divide-gray-200 md:grid-cols-2 md:divide-x md:divide-y-0 dark:divide-gray-800">
+                        <div class="grid divide-y divide-hairline md:grid-cols-2 md:divide-x md:divide-y-0">
                             <div class="flex min-w-0 flex-col">
-                                <div class="flex items-center justify-between border-b border-gray-100 px-4 py-2.5 sm:px-5 dark:border-gray-800/80">
-                                    <label for="base64-image-input" class="text-xs font-medium text-gray-600 dark:text-gray-400">
+                                <div class="flex min-h-12 flex-wrap items-center justify-between gap-x-2 gap-y-1 border-b border-hairline px-4 py-2 sm:px-5">
+                                    <label for="base64-image-input" class="text-xs font-medium text-secondary">
                                         {copy.imageBase64InputLabel}
                                     </label>
-                                    <span class="font-mono text-xs text-gray-400 tabular-nums dark:text-gray-500">
+                                    <span class="font-mono text-xs text-muted tabular-nums">
                                         {number.format(imageBase64Input.length)} {copy.chars}
                                     </span>
                                 </div>
@@ -735,16 +729,16 @@
                                     placeholder={copy.imageBase64Placeholder}
                                     spellcheck={false}
                                     autocomplete="off"
-                                    class="block min-h-64 w-full flex-1 resize-y bg-transparent px-4 py-3.5 font-mono text-xs leading-6 break-all text-gray-900 outline-none placeholder:text-gray-400 focus-visible:shadow-[inset_0_0_0_2px_var(--color-tio-500)] sm:px-5 dark:text-gray-100 dark:placeholder:text-gray-500"
+                                    class="tio-editor block min-h-64 w-full flex-auto resize-y px-4 py-4 font-mono text-xs leading-6 break-all sm:px-5"
                                 ></textarea>
                             </div>
 
-                            <div class="flex min-w-0 flex-col bg-gray-50/40 p-4 sm:p-5 dark:bg-gray-950/30">
+                            <div class="flex min-w-0 flex-col bg-recessed p-4 sm:p-5">
                                 <div class="flex items-center justify-between gap-2">
-                                    <span class="text-xs font-medium text-gray-600 dark:text-gray-400">{copy.imagePreview}</span>
+                                    <span class="text-xs font-medium text-secondary">{copy.imagePreview}</span>
                                     <button
                                         type="button"
-                                        class="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-tio-600 px-3 text-xs font-medium text-white transition-colors enabled:cursor-pointer enabled:hover:bg-tio-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tio-600 disabled:cursor-not-allowed disabled:opacity-45"
+                                        class="tio-button tio-primary inline-flex min-h-8 items-center gap-1.5 px-3 text-xs font-medium"
                                         disabled={!decodedImagePreviewUrl || !decodedImageResult.mime}
                                         onclick={downloadDecodedImage}
                                     >
@@ -768,7 +762,7 @@
                                     </p>
                                 {:else if decodedImagePreviewUrl && decodedImageResult.bytes && decodedImageResult.mime}
                                     <div class="mt-3 flex flex-1 flex-col gap-3">
-                                        <div class="flex min-h-48 flex-1 items-center justify-center overflow-hidden rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-800 dark:bg-gray-900">
+                                        <div class="tio-checkerboard flex min-h-48 flex-1 items-center justify-center overflow-hidden rounded-xl border border-hairline p-3">
                                             <img
                                                 src={decodedImagePreviewUrl}
                                                 alt={copy.imagePreview}
@@ -782,25 +776,25 @@
                                                 }}
                                             />
                                         </div>
-                                        <dl class="grid grid-cols-3 gap-2 rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 text-xs dark:border-gray-800 dark:bg-gray-900">
+                                        <dl class="grid grid-cols-3 gap-2 border-t border-hairline px-1 pt-3 text-xs [&>div]:min-w-0">
                                             <div>
-                                                <dt class="text-gray-500 dark:text-gray-400">{copy.mimeType}</dt>
-                                                <dd class="mt-0.5 truncate font-mono font-medium text-gray-900 dark:text-gray-100">{decodedImageResult.mime}</dd>
+                                                <dt class="text-muted">{copy.mimeType}</dt>
+                                                <dd class="mt-0.5 truncate font-mono font-medium text-ink" title={decodedImageResult.mime}>{decodedImageResult.mime}</dd>
                                             </div>
                                             <div>
-                                                <dt class="text-gray-500 dark:text-gray-400">{copy.dimensions}</dt>
-                                                <dd class="mt-0.5 font-mono font-medium text-gray-900 tabular-nums dark:text-gray-100">
+                                                <dt class="text-muted">{copy.dimensions}</dt>
+                                                <dd class="mt-0.5 font-mono font-medium text-ink tabular-nums">
                                                     {decodedImageDimensions ? `${decodedImageDimensions.width} × ${decodedImageDimensions.height}` : "—"}
                                                 </dd>
                                             </div>
                                             <div>
-                                                <dt class="text-gray-500 dark:text-gray-400">{copy.decodedSize}</dt>
-                                                <dd class="mt-0.5 font-mono font-medium text-gray-900 tabular-nums dark:text-gray-100">{formatBytes(decodedImageResult.bytes.byteLength)}</dd>
+                                                <dt class="text-muted">{copy.decodedSize}</dt>
+                                                <dd class="mt-0.5 font-mono font-medium text-ink tabular-nums">{formatBytes(decodedImageResult.bytes.byteLength)}</dd>
                                             </div>
                                         </dl>
                                     </div>
                                 {:else}
-                                    <div class="mt-4 flex flex-1 items-center justify-center rounded-xl border border-dashed border-gray-200 px-4 py-12 text-center text-xs text-gray-400 dark:border-gray-800 dark:text-gray-500">
+                                    <div class="mt-4 flex flex-1 items-center justify-center rounded-xl border border-dashed border-edge px-4 py-12 text-center text-xs text-muted">
                                         {copy.imagePreviewEmpty}
                                     </div>
                                 {/if}
@@ -809,7 +803,7 @@
                     {/if}
 
                     <ToolPrivacyNotice message={copy.local} />
-                </section>
+                </div>
             {/if}
         </div>
     {:else}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import { onMount } from "svelte";
+  import { page } from "$app/state";
   import "../app.css";
   import AppHeader from "$lib/components/AppHeader.svelte";
   import { initializeLocale, locale } from "$lib/i18n";
@@ -22,7 +23,7 @@
   });
 </script>
 
-<div class="flex min-h-screen flex-col bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100">
+<div class="flex min-h-screen flex-col text-ink" class:tio-launcher={page.route.id === "/"}>
   <AppHeader />
   {@render children()}
 </div>

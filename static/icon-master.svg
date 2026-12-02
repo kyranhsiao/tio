@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+    <defs>
+        <linearGradient id="shell" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop stop-color="#1E1F23" />
+            <stop offset="1" stop-color="#121316" />
+        </linearGradient>
+    </defs>
+
+    <rect x="48" y="48" width="928" height="928" rx="224" fill="url(#shell)" />
+    <rect x="48.5" y="48.5" width="927" height="927" rx="223.5" fill="none" stroke="#F7F5F0" stroke-opacity=".10" stroke-width="1" />
+
+    <g fill="#F7F5F0">
+        <path d="M184 356H412L384 436H334V668H254V436H184Z" />
+        <path d="M442 356H522V668H442Z" />
+        <path fill-rule="evenodd" d="M701 356C786 356 840 418 840 500V524C840 606 786 668 701 668C616 668 562 606 562 524V500C562 418 616 356 701 356Z M701 436C664 436 642 463 642 503V521C642 561 664 588 701 588C738 588 760 561 760 521V503C760 463 738 436 701 436Z" />
+    </g>
+</svg>
